@@ -1,97 +1,99 @@
-# Rutz Game — Website Top Up Game (Rattle)
+# RutzGame Store
 
-Website jualan online untuk top up game dan voucher, ditulis sepenuhnya dengan bahasa pemrograman **Rattle** (`src/main.rt`, ±3.049 baris). Server HTTP-nya berjalan di atas `std::net::TcpListener` milik library standar Rattle - tanpa framework web eksternal. Antarmuka tersedia dalam **dua bahasa: Indonesia (default) dan Inggris**.
+[Bahasa Indonesia](README.id.md) | **English**
+
+An online store for game top-ups and vouchers, written entirely in the **Rattle** programming language (`src/main.rt`, ~3,049 lines). Its HTTP server runs directly on Rattle's standard library `std::net::TcpListener` — no external web framework. The interface is available in **two languages: Indonesian (default) and English**.
 
 **Repo:** https://github.com/ImRutz/rattle-game-shop
 
-## Fitur
+## Features
 
-| Halaman | Path | Isi |
+| Page | Path | Contents |
 | --- | --- | --- |
-| Beranda | `/` atau `/beranda` | Hero, statistik, game populer, artikel terbaru, metode pembayaran, CTA |
-| Game List | `/games` | Katalog 8 game, pencarian & filter kategori (client-side), kartu game |
-| Channel Game | `/game/<slug>` | Nama produk, pilihan paket (harga, coret, badge), info produk, form order, ringkasan pesanan live, panduan order |
-| Komunitas | `/komunitas` | Cerita pembeli, form kirim cerita (tersimpan ke `data/community.tsv`) |
-| News | `/news` | Daftar artikel + halaman artikel `/news/<slug>` |
-| Panduan / Info | `/panduan` | Langkah order, FAQ, tabel metode pembayaran, kebijakan |
-| Lacak Order | `/lacak` | Cari invoice lewat nomor `RG-XXXXX-XXX` |
-| Invoice | `/invoice/<id>` | Instruksi bayar, nomor VA / referensi transfer / QRIS, tombol konfirmasi "Saya Sudah Bayar" |
+| Home | `/` or `/beranda` | Hero, stats, popular games, latest articles, payment methods, CTA |
+| Game List | `/games` | Catalog of 8 games, client-side search & category filter, game cards |
+| Game Channel | `/game/<slug>` | Product names, package tiers (price, strike-through price, badge), product info, order form, live order summary, order guide |
+| Community | `/komunitas` | Buyer stories, submit-story form (saved to `data/community.tsv`) |
+| News | `/news` | Article list + article pages at `/news/<slug>` |
+| Guide / Info | `/panduan` | Order steps, FAQ, payment-method table, policies |
+| Track Order | `/lacak` | Look up an invoice by its `RG-XXXXX-XXX` number |
+| Invoice | `/invoice/<id>` | Payment instructions, VA number / transfer reference / QRIS, "Saya Sudah Bayar" (I've Paid) confirmation button |
 
-### Game yang tersedia
+### Available games
 
-Mobile Legends: Bang Bang, Free Fire, Genshin Impact, Valorant, PUBG Mobile, Honkai: Star Rail, Roblox, dan Steam Wallet (total 81 paket di 8 game, masing-masing 2 produk).
+Mobile Legends: Bang Bang, Free Fire, Genshin Impact, Valorant, PUBG Mobile, Honkai: Star Rail, Roblox and Steam Wallet (81 packages across 8 games, 2 products each).
 
-### Metode pembayaran (17)
+### Payment methods (17)
 
-- **QRIS** — satu QR untuk semua bank & e-wallet, biaya admin Rp0.
-- **Bank Indonesia (domestik)** — BCA, Mandiri, BNI, BRI, BSI, Permata, CIMB Niaga, Danamon (nomor Virtual Account, fee sesuai bank).
-- **Bank luar negeri / internasional** — Maybank, OCBC, UOB, DBS, HSBC, Standard Chartered, Citibank, Wise (referensi transfer + estimasi kurs).
+- **QRIS** — one QR for all banks & e-wallets, Rp0 admin fee.
+- **Indonesian banks (domestic)** — BCA, Mandiri, BNI, BRI, BSI, Permata, CIMB Niaga, Danamon (Virtual Account number, fee depends on the bank).
+- **International banks** — Maybank, OCBC, UOB, DBS, HSBC, Standard Chartered, Citibank, Wise (transfer reference + exchange-rate estimate).
 
-### Alur order
+### Order flow
 
-1. Pilih game → isi User ID / Zone / kontak → pilih paket & metode pembayaran → **Lanjutkan ke Invoice**.
-2. Server membuat invoice (`RG-NNNNN-CCC`) dengan total = harga paket + biaya admin, lalu menyimpannya ke `data/orders.tsv`.
-3. Invoice menampilkan instruksi pembayaran (QRIS / VA / transfer internasional).
-4. Setelah bayar, tekan **Saya Sudah Bayar** → status berubah dari `Menunggu Pembayaran` menjadi `Menunggu Verifikasi`.
-5. Status bisa dicek ulang lewat `/lacak` atau langsung di halaman invoice.
+1. Pick a game → fill User ID / Zone / contact → choose package & payment method → **Continue to Invoice**.
+2. The server creates an invoice (`RG-NNNNN-CCC`) with total = package price + admin fee, then saves it to `data/orders.tsv`.
+3. The invoice shows payment instructions (QRIS / VA / international transfer).
+4. After paying, press **Saya Sudah Bayar** (I've Paid) → status changes from `Menunggu Pembayaran` (Waiting for Payment) to `Menunggu Verifikasi` (Waiting for Verification).
+5. Check the status again via `/lacak` or directly on the invoice page.
 
-### Multi-bahasa (ID / EN)
+### Bilingual (ID / EN)
 
-- Tombol **ID / EN** ada di header setiap halaman. Memilih bahasa memanggil `/lang/<kode>?next=<path>` yang menyimpan cookie `rutz_lang` (berlaku 1 tahun, `Path=/`, `SameSite=Lax`) lalu mengalihkan kembali ke halaman asal (`next` hanya menerima path internal; URL eksternal ditolak dan jatuh ke `/`).
-- Tanpa cookie (atau cookie `rutz_lang=id`), seluruh halaman tampil dalam bahasa Indonesia dengan `<html lang="id">`.
-- Bila `rutz_lang=en`, server menerjemahkan seluruh teks tampilan: navigasi, footer, beranda, katalog game, produk/paket (nama, bonus, deskripsi, badge), halaman channel + formulir order, komunitas (termasuk 5 cerita awal), news + 6 artikel, panduan, lacak order, invoice (QRIS/VA/transfer internasional), pesan error, serta atribut `placeholder` / `aria-label` / `title` / meta description.
-- Penerjemahan dilakukan per simpul teks HTML dan per atribut (bukan replace global), sehingga tag, atribut, harga, nomor invoice, dan data pengguna tidak berubah. Pesan komunitas kiriman pengunjung ditampilkan apa adanya (tidak diterjemahkan).
-- Bahasa aktif diatur di HTML (`lang="id"` / `lang="en"`) dan disinkronkan dengan `app.js` (label ringkasan pesanan live, tombol salin, `aria-label`).
+- The **ID / EN** switch sits in the header of every page. Choosing a language calls `/lang/<code>?next=<path>`, which stores the `rutz_lang` cookie (valid for 1 year, `Path=/`, `SameSite=Lax`) and redirects back to the original page (`next` only accepts internal paths; external URLs are rejected and fall back to `/`).
+- Without a cookie (or with `rutz_lang=id`), every page renders in Indonesian with `<html lang="id">`.
+- When `rutz_lang=en`, the server translates all UI text: navigation, footer, home, game catalog, products/packages (name, bonus, description, badge), channel pages + order form, community (including the 5 starter stories), news + 6 articles, guide, order tracking, invoices (QRIS/VA/international transfer), error messages, plus `placeholder` / `aria-label` / `title` attributes and the meta description.
+- Translation happens per HTML text node and per attribute (not a global replace), so tags, attributes, prices, invoice numbers and user data stay untouched. Community messages posted by visitors are shown as-is (not translated).
+- The active language is set on the HTML element (`lang="id"` / `lang="en"`) and kept in sync with `app.js` (live order summary labels, copy buttons, `aria-label`).
 
-## Struktur proyek
+## Project structure
 
 ```
 rattle-game-shop/
-├─ src/main.rt                 # Seluruh server & template HTML (Rattle)
+├─ src/main.rt                 # Entire server & HTML templates (Rattle)
 ├─ public/assets/
-│  ├─ styles.css               # Tema biru (dasar #090d19 + aksen rambut biru), wallpaper background.jpg, responsif
-│  ├─ app.js                   # Filter game, ringkasan pesanan, copy VA, toggle bahasa (ID/EN)
-│  ├─ qris.png                 # Gambar QRIS demo
-│  ├─ background.jpg           # Foto latar karakter berambut biru
+│  ├─ styles.css               # Blue theme (base #090d19 + blue-hair accents), background.jpg wallpaper, responsive
+│  ├─ app.js                   # Game filter, order summary, copy VA, language switch (ID/EN)
+│  ├─ qris.png                 # Demo QRIS image
+│  ├─ background.jpg           # Blue-haired character wallpaper photo
 │  ├─ favicon.svg
-│  └─ games/                   # Logo resmi + banner foto tiap game (16 file: <slug>-logo.png, <slug>-banner.jpg)
+│  └─ games/                   # Official logo + banner photo per game (16 files: <slug>-logo.png, <slug>-banner.jpg)
 ├─ bin/
-│  └─ rutz-game-shop-linux-x86_64   # Biner hasil build (Linux x86_64, siap jalan)
+│  └─ rutz-game-shop-linux-x86_64   # Prebuilt binary (Linux x86_64, ready to run)
 ├─ tools/
-│  ├─ build.sh                 # Build di dalam VM/Linux dengan compiler Rattle
-│  ├─ run.sh                   # Jalankan server dari root proyek
-│  ├─ check_assets.py          # Validasi aset (tautan CSS/JS, ukuran, gambar)
-│  ├─ make_qris.py             # Generator ulang public/assets/qris.png (PIL)
-│  └─ smoke_test.ps1           # Uji HTTP end-to-end (halaman, order, invoice, komunitas, ID/EN)
-└─ data/                       # Dibuat otomatis saat runtime
+│  ├─ build.sh                 # Build inside a VM/Linux with the Rattle compiler
+│  ├─ run.sh                   # Run the server from the project root
+│  ├─ check_assets.py          # Asset validation (CSS/JS links, sizes, images)
+│  ├─ make_qris.py             # Regenerates public/assets/qris.png (PIL)
+│  └─ smoke_test.ps1           # End-to-end HTTP tests (pages, orders, invoices, community, ID/EN)
+└─ data/                       # Created automatically at runtime
    ├─ orders.tsv
    └─ community.tsv
 ```
 
-### Logo & banner foto game
+### Game logos & banner photos
 
-Setiap kartu game dan banner channel game memakai **logo resmi** dan **foto banner resmi** dari penerbit masing-masing game (disimpan di `public/assets/games/` dan disajikan server Rattle lewat route `/assets/games/...`):
+Every game card and game-channel banner uses the **official logo** and **official banner photo** from each game's publisher (stored in `public/assets/games/` and served by the Rattle server through the `/assets/games/...` route):
 
 | Game | Logo (`<slug>-logo.png`) | Banner (`<slug>-banner.jpg`) |
 | --- | --- | --- |
-| Mobile Legends: Bang Bang | Logo mark "M" dari gambar share resmi mobilelegends.com | Key art resmi hero MLBB dari mobilelegends.com |
-| Free Fire | Wordmark FREE FIRE dari situs resmi ff.garena.com | Key visual resmi karakter dari ff.garena.com |
-| Genshin Impact | Ikon resmi Genshin Impact (Google Play resmi) | Key art resmi Genshin Impact (gambar share resmi HoYoverse) |
-| Valorant | Logomark V resmi Valorant (channel/aset resmi Riot Games) | Key art resmi agen VALORANT (halaman media resmi Riot Games) |
-| PUBG Mobile | Logo PUBG MOBILE dari situs resmi pubgmobile.com | Key visual resmi PUBG Mobile (helm legendaris, pubgmobile.com) |
-| Honkai: Star Rail | Ikon resmi Honkai: Star Rail (Google Play resmi) | Banner channel YouTube resmi Honkai: Star Rail |
-| Roblox | Ikon resmi Roblox (Google Play resmi) | Banner channel YouTube resmi Roblox |
-| Steam Wallet | Logo Steam (avatar channel resmi Steam) | Gambar share resmi Steam Store |
+| Mobile Legends: Bang Bang | "M" logo mark from the official mobilelegends.com share image | Official MLBB hero key art from mobilelegends.com |
+| Free Fire | FREE FIRE wordmark from the official ff.garena.com site | Official character key visual from ff.garena.com |
+| Genshin Impact | Official Genshin Impact icon (official Google Play) | Official Genshin Impact key art (HoYoverse official share image) |
+| Valorant | Official VALORANT V logomark (official Riot Games channel/assets) | Official VALORANT agent key art (official Riot Games media page) |
+| PUBG Mobile | PUBG MOBILE logo from the official pubgmobile.com site | Official PUBG Mobile key visual (iconic helmet, pubgmobile.com) |
+| Honkai: Star Rail | Official Honkai: Star Rail icon (official Google Play) | Official Honkai: Star Rail YouTube channel banner |
+| Roblox | Official Roblox icon (official Google Play) | Official Roblox YouTube channel banner |
+| Steam Wallet | Steam logo (official Steam channel avatar) | Official Steam Store share image |
 
-Logo dan banner tersebut adalah merek dagang / karya berhak cipta penerbit masing-masing dan dipakai di sini untuk keperluan demo/identifikasi produk. Logo tampil sebagai `<img>` di dalam `.game-mark.has-logo` (varian `.is-wide` untuk wordmark dan `.is-contain` untuk logo transparan); banner tampil sebagai elemen `<img class="game-art-photo">` di kartu dan `<img class="game-banner-photo">` di hero channel (CSS `object-fit: cover` + `object-position` per game, dengan lapisan gradien `.game-art.has-photo::after` / `.game-banner.has-photo::before`).
-Karena koneksi bisa terputus sesaat saat banyak gambar dimuat bersamaan, `app.js` memasang penangkap event `error` untuk gambar `/assets/games/...`: setiap logo/banner yang gagal dimuat ulang otomatis dengan query `?retry=N` hingga 4 kali (termasuk gambar yang gagal sebelum skrip terpasang).
+These logos and banners are trademarks / copyrighted works of their respective publishers and are used here for demo / product-identification purposes. Logos render as `<img>` inside `.game-mark.has-logo` (`.is-wide` variant for wordmarks and `.is-contain` for transparent logos); banners render as `<img class="game-art-photo">` on cards and `<img class="game-banner-photo">` on channel heroes (CSS `object-fit: cover` + per-game `object-position`, with a gradient overlay from `.game-art.has-photo::after` / `.game-banner.has-photo::before`).
+Because connections can drop briefly while many images load at once, `app.js` installs an `error` event listener for `/assets/games/...` images: any logo/banner that fails to load is retried automatically with a `?retry=N` query up to 4 times (including images that failed before the script ran).
 
 ## Build
 
-Compiler Rattle tidak punya rilis biner resmi untuk Windows; build dilakukan di lingkungan Linux dengan compiler `rattle` dan `.rti` library standar.
+The Rattle compiler has no official prebuilt binary for Windows; builds are done in a Linux environment with the `rattle` compiler and the standard `.rti` libraries.
 
 ```sh
-# dari root proyek, di Linux/Alpine/WSL/VM:
+# from the project root, on Linux/Alpine/WSL/VM:
 L=/opt/rt/rattle/lib
 /opt/rt/rattle/bin/rattle build --unproved --crate-name shop --output /tmp/out/shop \
   --library-crates core,os,access,heap,global,alloc,std \
@@ -100,29 +102,29 @@ L=/opt/rt/rattle/lib
   shop=src/main.rt,core,std
 ```
 
-Atau jalankan `sh tools/build.sh` (sesuaikan `RATTLE_BIN` dan `RATTLE_LIB` bila perlu).
+Or run `sh tools/build.sh` (adjust `RATTLE_BIN` and `RATTLE_LIB` if needed).
 
-## Menjalankan
+## Running
 
 ```sh
-# jalankan dari root proyek agar aset (public/assets) dan data/ ditemukan
+# run from the project root so public/assets and data/ are found
 chmod +x bin/rutz-game-shop-linux-x86_64
 sh tools/run.sh bin/rutz-game-shop-linux-x86_64
-# server listen di 0.0.0.0:8080
+# server listens on 0.0.0.0:8080
 ```
 
-Biner `bin/rutz-game-shop-linux-x86_64` adalah ELF Linux x86_64 hasil build dari `src/main.rt` versi ini (MD5 biner `17df0c903bbf598ab20dcc90bae6757d`); di Windows jalankan lewat WSL/Linux atau VM Alpine yang dipakai saat pengembangan.
+The `bin/rutz-game-shop-linux-x86_64` binary is a Linux x86_64 ELF built from this version of `src/main.rt` (binary MD5 `17df0c903bbf598ab20dcc90bae6757d`); on Windows run it through WSL/Linux or the Alpine VM used during development.
 
-Buka `http://127.0.0.1:8080/`.
+Open `http://127.0.0.1:8080/`.
 
-## Data & keamanan
+## Data & security
 
-- `data/orders.tsv` dan `data/community.tsv` ditulis dengan pemisah tab; input pengguna di-escape (`&`, `<`, `>`, `"`) sebelum ditampilkan ke HTML.
-- ID invoice berformat `RG-NNNNN-CCC` (5 digit urutan + 3 digit checksum).
-- Validasi server: game, paket, metode pembayaran, dan field wajib diperiksa — termasuk **Zone ID / Server wajib** untuk Mobile Legends, Genshin Impact, dan Honkai: Star Rail (sama seperti atribut `required` di formulir); input tidak valid dialihkan kembali dengan `?error=invalid`.
-- Pesan kilat di invoice (`?created=1`, `?paid=1`) hanya tampil bila statusnya cocok: `created` hanya saat invoice masih `Menunggu Pembayaran`, `paid` hanya setelah status berubah menjadi `Menunggu Verifikasi` — menambahkan query itu manual ke invoice yang belum/sudah dibayar tidak memunculkan pesan sukses palsu.
-- Tidak ada password/OTP yang diminta; form hanya meminta User ID publik, Zone/Server, dan kontak.
-- Koneksi TCP yang dibuka browser tanpa mengirim request (mis. preconnect) diberi batas waktu baca 2 detik, sehingga tidak memblokir request lain pada server single-threaded ini.
-- `tools/smoke_test.ps1` memakai stempel unik `uji-NNNNN` untuk pesan uji dan mencatat ID order yang dibuat; bila `data/` ada di host yang sama, baris uji tersebut dihapus lagi di akhir pengujian (opsional: `-DataDir <path>`).
+- `data/orders.tsv` and `data/community.tsv` are written with tab separators; user input is escaped (`&`, `<`, `>`, `"`) before being rendered into HTML.
+- Invoice IDs use the `RG-NNNNN-CCC` format (5-digit sequence + 3-digit checksum).
+- Server-side validation: game, package, payment method and required fields are checked — including **Zone ID / Server required** for Mobile Legends, Genshin Impact and Honkai: Star Rail (matching the form's `required` attribute); invalid input is redirected back with `?error=invalid`.
+- Invoice flash messages (`?created=1`, `?paid=1`) only appear when the status matches: `created` only while the invoice is still `Menunggu Pembayaran`, `paid` only after the status has changed to `Menunggu Verifikasi` — adding those query params manually to an unpaid/paid invoice never shows a fake success message.
+- No password/OTP is ever requested; the form only asks for public User ID, Zone/Server and contact.
+- TCP connections opened by browsers without sending a request (e.g. preconnect) get a 2-second read timeout, so they do not block other requests on this single-threaded server.
+- `tools/smoke_test.ps1` uses a unique `uji-NNNNN` stamp for test messages and records the order IDs it creates; when `data/` exists on the same host, those test rows are deleted again at the end of the run (optional: `-DataDir <path>`).
 
-> Demo: pembayaran dan verifikasi bersifat simulasi — tombol konfirmasi mengubah status menjadi "Menunggu Verifikasi" tanpa mengecek mutasi dana sungguhan. Gambar QRIS adalah contoh, bukan QR pembayaran aktif.
+> Demo: payments and verification are simulated — the confirmation button moves the status to "Menunggu Verifikasi" without checking actual fund transfers. The QRIS image is a sample, not a live payment QR.
