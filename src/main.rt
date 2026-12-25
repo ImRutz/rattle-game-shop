@@ -1,0 +1,3049 @@
+// Rutz Game — toko online game store.
+// Dibangun dengan bahasa pemrograman Rattle (dialek Rust).
+// Jalankan: lihat README.md (build dengan `rattle build --unproved`).
+
+use std::io::{Read, Write};
+use std::net::TcpListener;
+use std::fs;
+use std::collections::HashMap;
+
+// ---------------------------------------------------------------------------
+// Model data
+// ---------------------------------------------------------------------------
+
+#[derive(Drop)]
+struct Package {
+    code: String,
+    name: String,
+    bonus: String,
+    price: u64,
+    old_price: u64,
+    tag: String,
+}
+
+#[derive(Drop)]
+struct Product {
+    name: String,
+    subtitle: String,
+    badge: String,
+    packages: Vec<Package>,
+}
+
+#[derive(Drop)]
+struct Game {
+    slug: String,
+    name: String,
+    publisher: String,
+    category: String,
+    genre: String,
+    theme: String,
+    mark: String,
+    tag: String,
+    rating_x10: u64,
+    sold: u64,
+    start_price: u64,
+    response: String,
+    description: String,
+    products: Vec<Product>,
+}
+
+#[derive(Drop)]
+struct Article {
+    slug: String,
+    title: String,
+    category: String,
+    date: String,
+    author: String,
+    read_time: String,
+    excerpt: String,
+    paragraphs: Vec<String>,
+}
+
+#[derive(Drop)]
+struct Payment {
+    code: String,
+    name: String,
+    kind: String,
+    country: String,
+    currency: String,
+    fee: u64,
+    abbr: String,
+    color: String,
+    note: String,
+}
+
+#[derive(Drop)]
+struct Order {
+    id: String,
+    game: String,
+    package_code: String,
+    user_id: String,
+    zone_id: String,
+    contact: String,
+    payment: String,
+    subtotal: u64,
+    fee: u64,
+    total: u64,
+    status: String,
+    va_number: String,
+}
+
+#[derive(Drop)]
+struct CommunityMessage {
+    name: String,
+    game: String,
+    message: String,
+}
+
+#[derive(Drop)]
+struct Store {
+    orders: Vec<Order>,
+    messages: Vec<CommunityMessage>,
+    next_seq: u64,
+}
+
+fn s(text: &str) -> String {
+    text.to_string()
+}
+
+fn pkg(code: &str, name: &str, bonus: &str, price: u64, old_price: u64, tag: &str) -> Package {
+    Package {
+        code: s(code),
+        name: s(name),
+        bonus: s(bonus),
+        price: price,
+        old_price: old_price,
+        tag: s(tag),
+    }
+}
+
+fn product(name: &str, subtitle: &str, badge: &str, packages: Vec<Package>) -> Product {
+    Product {
+        name: s(name),
+        subtitle: s(subtitle),
+        badge: s(badge),
+        packages: packages,
+    }
+}
+
+fn build_games() -> Vec<Game> {
+    let mut games: Vec<Game> = Vec::new();
+
+    games.push(Game {
+        slug: s("mobile-legends"),
+        name: s("Mobile Legends: Bang Bang"),
+        publisher: s("Moonton"),
+        category: s("MOBA"),
+        genre: s("5v5 MOBA"),
+        theme: s("cyan"),
+        mark: s("ML"),
+        tag: s("TERLARIS"),
+        rating_x10: 49,
+        sold: 48210,
+        start_price: 1500,
+        response: s("1-3 menit"),
+        description: s("Top up Diamond MLBB resmi tanpa perlu login akun. Masukkan User ID dan Zone ID, pilih nominal, bayar lewat QRIS atau bank favoritmu, Diamond langsung masuk ke akun Mobile Legends kamu."),
+        products: vec![
+            product("Diamond MLBB", "Isi ulang Diamond langsung ke akun", "PALING LARIS", vec![
+                pkg("mlbb-dm-5", "5 Diamonds", "", 1500, 0, ""),
+                pkg("mlbb-dm-12", "12 Diamonds", "", 3000, 0, ""),
+                pkg("mlbb-dm-19", "19 Diamonds", "", 5000, 0, ""),
+                pkg("mlbb-dm-36", "36 Diamonds", "", 8500, 0, ""),
+                pkg("mlbb-dm-86", "86 Diamonds", "Bonus 8", 19500, 22000, "HEMAT"),
+                pkg("mlbb-dm-172", "172 Diamonds", "Bonus 16", 38000, 43000, ""),
+                pkg("mlbb-dm-257", "257 Diamonds", "Bonus 25", 55000, 62000, ""),
+                pkg("mlbb-dm-355", "355 Diamonds", "Bonus 35", 76000, 85000, ""),
+                pkg("mlbb-dm-706", "706 Diamonds", "Bonus 70", 149000, 168000, "BEST VALUE"),
+            ]),
+            product("Paket Spesial", "Pass, membership, dan bundle musiman", "PROMO", vec![
+                pkg("mlbb-wdp", "Weekly Diamond Pass", "Total 80 Diamond + hadiah", 28000, 30000, "HEMAT"),
+                pkg("mlbb-twilight", "Twilight Pass", "Skin eksklusif musim ini", 85000, 0, ""),
+                pkg("mlbb-starlight", "Starlight Member", "Akses Starlight + bonus", 49000, 0, ""),
+                pkg("mlbb-starlight-plus", "Starlight Plus", "Membership + 2 skin", 79000, 0, ""),
+            ]),
+        ],
+    });
+
+    games.push(Game {
+        slug: s("free-fire"),
+        name: s("Free Fire"),
+        publisher: s("Garena"),
+        category: s("Battle Royale"),
+        genre: s("Battle Royale"),
+        theme: s("orange"),
+        mark: s("FF"),
+        tag: s("TRENDING"),
+        rating_x10: 49,
+        sold: 39860,
+        start_price: 1000,
+        response: s("1-5 menit"),
+        description: s("Isi Diamond Free Fire dengan cepat dan aman. Cukup masukkan User ID Free Fire, pilih paket Diamond atau membership, lalu selesaikan pembayaran. Top up diproses otomatis 24 jam."),
+        products: vec![
+            product("Diamond Free Fire", "Top up Diamond FF tanpa login", "PALING LARIS", vec![
+                pkg("ff-dm-5", "5 Diamonds", "", 1000, 0, ""),
+                pkg("ff-dm-12", "12 Diamonds", "", 2500, 0, ""),
+                pkg("ff-dm-50", "50 Diamonds", "", 7500, 0, ""),
+                pkg("ff-dm-70", "70 Diamonds", "Bonus 5", 10000, 12000, "HEMAT"),
+                pkg("ff-dm-140", "140 Diamonds", "Bonus 10", 19000, 22000, ""),
+                pkg("ff-dm-355", "355 Diamonds", "Bonus 25", 47000, 52000, ""),
+                pkg("ff-dm-720", "720 Diamonds", "Bonus 50", 92000, 100000, ""),
+                pkg("ff-dm-1080", "1080 Diamonds", "Bonus 80", 135000, 148000, ""),
+                pkg("ff-dm-2160", "2160 Diamonds", "Bonus 160", 269000, 295000, "BEST VALUE"),
+            ]),
+            product("Membership & Pass", "Booyah Pass dan membership bulanan", "PROMO", vec![
+                pkg("ff-weekly", "Membership Mingguan", "Diamond harian + badge", 8000, 0, ""),
+                pkg("ff-monthly", "Membership Bulanan", "Bonus Diamond + voucher", 30000, 35000, "HEMAT"),
+                pkg("ff-booyah", "Booyah Pass Season Ini", "Skin + reward eksklusif", 39000, 0, ""),
+                pkg("ff-booyah-plus", "Booyah Pass Plus", "Pass + level instan", 99000, 0, ""),
+            ]),
+        ],
+    });
+
+    games.push(Game {
+        slug: s("genshin-impact"),
+        name: s("Genshin Impact"),
+        publisher: s("HoYoverse"),
+        category: s("RPG"),
+        genre: s("Open-World RPG"),
+        theme: s("violet"),
+        mark: s("GI"),
+        tag: s("BARU"),
+        rating_x10: 49,
+        sold: 27430,
+        start_price: 15000,
+        response: s("2-10 menit"),
+        description: s("Top up Genesis Crystals, Blessing of the Welkin Moon, dan Gnostic Hymn untuk akun Genshin Impact di server Asia, America, Europe, atau TW/HK/MO. Masukkan UID dan pilih server dengan benar."),
+        products: vec![
+            product("Genesis Crystals", "Kristal untuk Wish dan bundle", "POPULER", vec![
+                pkg("gi-gc-60", "60 Genesis Crystals", "", 15000, 0, ""),
+                pkg("gi-gc-300", "300 Genesis Crystals", "Bonus 30", 75000, 80000, "HEMAT"),
+                pkg("gi-gc-980", "980 Genesis Crystals", "Bonus 110", 239000, 0, ""),
+                pkg("gi-gc-1980", "1980 Genesis Crystals", "Bonus 260", 479000, 0, ""),
+                pkg("gi-gc-3280", "3280 Genesis Crystals", "Bonus 600", 799000, 0, ""),
+                pkg("gi-gc-6480", "6480 Genesis Crystals", "Bonus 1600", 1499000, 0, "BEST VALUE"),
+            ]),
+            product("Bundle Bulanan", "Welkin Moon & Battle Pass", "HEMAT", vec![
+                pkg("gi-welkin", "Blessing of the Welkin Moon", "300 Genesis + 90 Primogem/hari", 79000, 0, "HEMAT"),
+                pkg("gi-gnostic", "Gnostic Hymn", "Battle Pass musim ini", 159000, 0, ""),
+                pkg("gi-gnostic-10", "Gnostic Hymn + 10 Level", "Battle Pass + level instan", 279000, 0, ""),
+            ]),
+        ],
+    });
+
+    games.push(Game {
+        slug: s("valorant"),
+        name: s("Valorant"),
+        publisher: s("Riot Games"),
+        category: s("FPS"),
+        genre: s("Tactical FPS"),
+        theme: s("red"),
+        mark: s("VL"),
+        tag: s("TRENDING"),
+        rating_x10: 48,
+        sold: 18760,
+        start_price: 14000,
+        response: s("5-15 menit"),
+        description: s("Top up Valorant Points untuk skin, battlepass, dan bundle senjata. Masukkan Riot ID lengkap dengan tagline (contoh: Rutz#ID01), lalu pilih nominal VP yang kamu butuhkan."),
+        products: vec![
+            product("Valorant Points", "Isi ulang VP untuk akun Riot", "POPULER", vec![
+                pkg("vl-vp-125", "125 Valorant Points", "", 14000, 0, ""),
+                pkg("vl-vp-420", "420 Valorant Points", "Bonus 20", 45000, 48000, "HEMAT"),
+                pkg("vl-vp-700", "700 Valorant Points", "", 75000, 0, ""),
+                pkg("vl-vp-1375", "1375 Valorant Points", "Bonus 75", 145000, 0, ""),
+                pkg("vl-vp-2400", "2400 Valorant Points", "Bonus 140", 250000, 0, ""),
+                pkg("vl-vp-4000", "4000 Valorant Points", "Bonus 240", 420000, 0, "BEST VALUE"),
+            ]),
+            product("Bundle & Pass", "Battlepass dan Radianite", "PROMO", vec![
+                pkg("vl-bp", "Battlepass", "Akses penuh battlepass", 130000, 0, ""),
+                pkg("vl-rp-40", "40 Radianite Points", "Untuk upgrade skin", 89000, 0, ""),
+                pkg("vl-rp-80", "80 Radianite Points", "", 169000, 0, ""),
+            ]),
+        ],
+    });
+
+    games.push(Game {
+        slug: s("pubg-mobile"),
+        name: s("PUBG Mobile"),
+        publisher: s("Level Infinite"),
+        category: s("Battle Royale"),
+        genre: s("Battle Royale"),
+        theme: s("amber"),
+        mark: s("PM"),
+        tag: s("TERLARIS"),
+        rating_x10: 48,
+        sold: 22340,
+        start_price: 15000,
+        response: s("2-10 menit"),
+        description: s("Isi UC PUBG Mobile untuk Royale Pass, crate, dan item kosmetik. Masukkan Character ID PUBG Mobile kamu, pilih nominal UC, lalu bayar dengan QRIS atau transfer bank."),
+        products: vec![
+            product("Unknown Cash (UC)", "Top up UC PUBG Mobile", "PALING LARIS", vec![
+                pkg("pm-uc-60", "60 UC", "", 15000, 0, ""),
+                pkg("pm-uc-325", "325 UC", "Bonus 25", 75000, 0, "HEMAT"),
+                pkg("pm-uc-660", "660 UC", "Bonus 60", 150000, 0, ""),
+                pkg("pm-uc-1800", "1800 UC", "Bonus 180", 395000, 0, ""),
+                pkg("pm-uc-3850", "3850 UC", "Bonus 350", 790000, 0, ""),
+                pkg("pm-uc-8100", "8100 UC", "Bonus 800", 1590000, 0, "BEST VALUE"),
+            ]),
+            product("Royale Pass & Prime", "Pass musiman dan langganan", "PROMO", vec![
+                pkg("pm-rp", "Royale Pass A4", "Skin dan reward musim ini", 149000, 0, ""),
+                pkg("pm-rp-plus", "Royale Pass Plus", "Pass + level instan", 249000, 0, ""),
+                pkg("pm-prime", "Prime Plus", "Hadiah harian + UC", 79000, 0, ""),
+            ]),
+        ],
+    });
+
+    games.push(Game {
+        slug: s("honkai-star-rail"),
+        name: s("Honkai: Star Rail"),
+        publisher: s("HoYoverse"),
+        category: s("RPG"),
+        genre: s("Turn-Based RPG"),
+        theme: s("indigo"),
+        mark: s("HSR"),
+        tag: s("BARU"),
+        rating_x10: 49,
+        sold: 16520,
+        start_price: 15000,
+        response: s("2-10 menit"),
+        description: s("Top up Oneiric Shard, Express Supply Pass, dan Nameless Glory untuk akun Honkai: Star Rail. Masukkan UID dan pilih server yang sesuai agar item masuk dengan tepat."),
+        products: vec![
+            product("Oneiric Shard", "Untuk Stellar Jade dan Warp", "POPULER", vec![
+                pkg("hsr-os-60", "60 Oneiric Shards", "", 15000, 0, ""),
+                pkg("hsr-os-300", "300 Oneiric Shards", "Bonus 30", 75000, 0, "HEMAT"),
+                pkg("hsr-os-980", "980 Oneiric Shards", "Bonus 110", 239000, 0, ""),
+                pkg("hsr-os-1980", "1980 Oneiric Shards", "Bonus 260", 479000, 0, ""),
+                pkg("hsr-os-3280", "3280 Oneiric Shards", "Bonus 600", 799000, 0, ""),
+                pkg("hsr-os-6480", "6480 Oneiric Shards", "Bonus 1600", 1499000, 0, "BEST VALUE"),
+            ]),
+            product("Supply Pass & Glory", "Bundle bulanan", "HEMAT", vec![
+                pkg("hsr-pass", "Express Supply Pass", "90 Stellar Jade/hari", 79000, 0, "HEMAT"),
+                pkg("hsr-glory", "Nameless Glory", "Battle Pass musim ini", 159000, 0, ""),
+                pkg("hsr-glory-10", "Nameless Glory + 10 Level", "Battle Pass + level instan", 279000, 0, ""),
+            ]),
+        ],
+    });
+
+    games.push(Game {
+        slug: s("roblox"),
+        name: s("Roblox"),
+        publisher: s("Roblox Corporation"),
+        category: s("Sandbox"),
+        genre: s("Sandbox & Platform"),
+        theme: s("lime"),
+        mark: s("RBX"),
+        tag: s("TRENDING"),
+        rating_x10: 48,
+        sold: 31980,
+        start_price: 15000,
+        response: s("5-15 menit"),
+        description: s("Beli Robux dan Roblox Premium untuk akun Roblox kamu. Cukup masukkan username Roblox, pilih jumlah Robux, lalu selesaikan pembayaran. Robux dikirim langsung ke akun."),
+        products: vec![
+            product("Robux", "Mata uang Roblox", "PALING LARIS", vec![
+                pkg("rbx-80", "80 Robux", "", 15000, 0, ""),
+                pkg("rbx-400", "400 Robux", "", 65000, 70000, "HEMAT"),
+                pkg("rbx-800", "800 Robux", "Bonus 50", 125000, 0, ""),
+                pkg("rbx-1700", "1700 Robux", "Bonus 100", 249000, 0, ""),
+                pkg("rbx-4500", "4500 Robux", "Bonus 250", 649000, 0, ""),
+                pkg("rbx-10000", "10000 Robux", "Bonus 600", 1399000, 0, "BEST VALUE"),
+            ]),
+            product("Roblox Premium", "Membership bulanan", "PROMO", vec![
+                pkg("rbx-prem-450", "Premium 450", "450 Robux + benefit", 75000, 0, ""),
+                pkg("rbx-prem-1000", "Premium 1000", "1000 Robux + benefit", 149000, 0, ""),
+                pkg("rbx-prem-2200", "Premium 2200", "2200 Robux + benefit", 299000, 0, ""),
+            ]),
+        ],
+    });
+
+    games.push(Game {
+        slug: s("steam-wallet"),
+        name: s("Steam Wallet"),
+        publisher: s("Valve"),
+        category: s("Wallet"),
+        genre: s("Voucher & Wallet"),
+        theme: s("slate"),
+        mark: s("STM"),
+        tag: s("INSTAN"),
+        rating_x10: 49,
+        sold: 24110,
+        start_price: 15000,
+        response: s("1-5 menit"),
+        description: s("Isi saldo Steam Wallet untuk membeli game, DLC, dan item in-game. Kode voucher dikirim ke kontak kamu setelah pembayaran terverifikasi. Pastikan region akun Steam sesuai dengan kode yang dipilih."),
+        products: vec![
+            product("Steam Wallet IDR", "Kode voucher region Indonesia", "POPULER", vec![
+                pkg("stm-idr-12", "Steam Wallet IDR 12.000", "Bayar Rp15.000", 15000, 0, ""),
+                pkg("stm-idr-45", "Steam Wallet IDR 45.000", "Bayar Rp50.000", 50000, 0, ""),
+                pkg("stm-idr-60", "Steam Wallet IDR 60.000", "Bayar Rp65.000", 65000, 0, ""),
+                pkg("stm-idr-90", "Steam Wallet IDR 90.000", "Bayar Rp95.000", 95000, 0, "HEMAT"),
+                pkg("stm-idr-120", "Steam Wallet IDR 120.000", "Bayar Rp125.000", 125000, 0, ""),
+                pkg("stm-idr-250", "Steam Wallet IDR 250.000", "Bayar Rp255.000", 255000, 0, "BEST VALUE"),
+            ]),
+            product("Steam Wallet USD", "Kode voucher region global", "GLOBAL", vec![
+                pkg("stm-usd-5", "Steam Wallet USD 5", "Region global", 85000, 0, ""),
+                pkg("stm-usd-10", "Steam Wallet USD 10", "Region global", 165000, 0, ""),
+                pkg("stm-usd-20", "Steam Wallet USD 20", "Region global", 320000, 0, "HEMAT"),
+                pkg("stm-usd-50", "Steam Wallet USD 50", "Region global", 790000, 0, ""),
+            ]),
+        ],
+    });
+
+    games
+}
+
+fn build_articles() -> Vec<Article> {
+    let mut articles: Vec<Article> = Vec::new();
+
+    articles.push(Article {
+        slug: s("cara-top-up-diamond-mlbb-tanpa-login"),
+        title: s("Cara Top Up Diamond Mobile Legends Tanpa Login Akun"),
+        category: s("Tips"),
+        date: s("24 Des 2026"),
+        author: s("Tim Rutz Game"),
+        read_time: s("4 menit"),
+        excerpt: s("Cukup siapkan User ID dan Zone ID. Diamond MLBB akan masuk otomatis dalam hitungan menit tanpa perlu memberikan password akun."),
+        paragraphs: vec![
+            s("Banyak pemain masih ragu saat top up karena takut akunnya diambil alih. Di Rutz Game, kamu tidak perlu login ke akun Mobile Legends sama sekali. Kami hanya membutuhkan User ID dan Zone ID yang bisa dilihat di halaman profil game."),
+            s("Langkah pertama, buka Mobile Legends lalu ketuk foto profil di pojok kiri atas. Catat User ID dan Zone ID yang tertera di bawah nama akun. Kedua angka ini adalah alamat tujuan Diamond kamu."),
+            s("Setelah itu, buka halaman Mobile Legends di Rutz Game, pilih paket Diamond yang diinginkan, lalu masukkan User ID dan Zone ID di formulir order. Periksa kembali angkanya sebelum membayar."),
+            s("Pilih metode pembayaran yang paling nyaman: QRIS untuk semua bank dan e-wallet, virtual account bank lokal, atau transfer bank internasional. Setelah pembayaran terverifikasi, pesanan diproses otomatis dan Diamond biasanya masuk dalam 1-3 menit."),
+            s("Jika Diamond belum masuk setelah 15 menit, simpan nomor invoice lalu hubungi CS kami melalui WhatsApp. Sertakan nomor invoice dan tangkapan layar bukti pembayaran agar pengecekan lebih cepat."),
+        ],
+    });
+
+    articles.push(Article {
+        slug: s("qris-jadi-pembayaran-utama"),
+        title: s("QRIS Kini Jadi Pembayaran Utama di Rutz Game"),
+        category: s("Pengumuman"),
+        date: s("22 Des 2026"),
+        author: s("Redaksi Rutz Game"),
+        read_time: s("3 menit"),
+        excerpt: s("Satu kode QR untuk semua bank dan e-wallet. Pembayaran QRIS diproses real-time dan langsung masuk ke halaman invoice."),
+        paragraphs: vec![
+            s("Mulai bulan ini, QRIS menjadi metode pembayaran utama di Rutz Game. Dengan satu kode QR, pembeli dapat membayar dari aplikasi bank maupun e-wallet apa pun yang mendukung QRIS, tanpa perlu menyalin nomor rekening."),
+            s("Setiap invoice memiliki kode QR dinamis yang sudah memuat nominal dan nomor pesanan. Artinya, kamu tidak perlu mengetik ulang jumlah pembayaran. Cukup scan, periksa nama merchant dan nominal, lalu konfirmasi."),
+            s("QRIS di Rutz Game mendukung pembayaran dari bank lokal seperti BCA, Mandiri, BNI, BRI, BSI, Permata, CIMB Niaga, dan Danamon, serta dompet digital populer. Biaya admin QRIS untuk pelanggan saat ini Rp0."),
+            s("Bagi pelanggan luar negeri, kami tetap menyediakan transfer bank internasional seperti Maybank, OCBC, UOB, DBS, HSBC, Standard Chartered, Citibank, dan Wise. Semua nominal ditampilkan dalam Rupiah agar mudah dihitung."),
+        ],
+    });
+
+    articles.push(Article {
+        slug: s("jadwal-maintenance-free-fire-genshin"),
+        title: s("Jadwal Maintenance Free Fire dan Genshin Impact Minggu Ini"),
+        category: s("Info"),
+        date: s("21 Des 2026"),
+        author: s("Tim Rutz Game"),
+        read_time: s("5 menit"),
+        excerpt: s("Top up tetap bisa dilakukan saat maintenance. Item akan dikirim begitu server game kembali online."),
+        paragraphs: vec![
+            s("Garena dan HoYoverse telah mengumumkan jadwal maintenance rutin untuk Free Fire dan Genshin Impact pekan ini. Selama maintenance, layanan top up di Rutz Game tetap menerima pesanan, namun pengiriman item menunggu server game kembali normal."),
+            s("Maintenance Free Fire dijadwalkan Selasa dini hari pukul 02.00-06.00 WIB. Pemain tetap bisa membuat pesanan Diamond dan membership; pesanan akan diproses berurutan begitu server dibuka."),
+            s("Sementara itu, Genshin Impact menjadwalkan pembaruan server pada Rabu pukul 05.00-10.00 WIB. Pastikan UID dan server yang kamu masukkan sudah benar sebelum melakukan pembayaran, karena item tidak dapat dikirim ke server yang berbeda."),
+            s("Kami menyarankan untuk melakukan top up minimal satu jam sebelum maintenance jika item dibutuhkan segera. Tim CS Rutz Game siap membantu pengecekan status pesanan selama periode maintenance."),
+        ],
+    });
+
+    articles.push(Article {
+        slug: s("panduan-klaim-starlight-dan-twilight-pass"),
+        title: s("Panduan Klaim Starlight Member dan Twilight Pass MLBB"),
+        category: s("Panduan"),
+        date: s("19 Des 2026"),
+        author: s("Tim Rutz Game"),
+        read_time: s("4 menit"),
+        excerpt: s("Sudah beli Starlight Member atau Twilight Pass? Ikuti langkah klaim berikut agar semua hadiah masuk ke akun."),
+        paragraphs: vec![
+            s("Starlight Member dan Twilight Pass adalah dua item premium Mobile Legends yang paling sering dibeli. Keduanya dikirim langsung ke akun setelah pembayaran terverifikasi, tetapi ada beberapa hal yang perlu diperhatikan agar hadiah tidak terlewat."),
+            s("Untuk Starlight Member, buka menu Starlight di dalam game setelah pembelian. Hadiah harian dan misi Starlight dapat diklaim setiap hari. Jangan lupa klaim hadiah musim sebelum periode Starlight berakhir."),
+            s("Twilight Pass memberikan akses ke jalur hadiah eksklusif. Setelah membeli, buka menu Twilight Pass dan klaim hadiah yang tersedia sesuai level. Beberapa hadiah hanya berlaku selama musim berjalan."),
+            s("Jika item belum muncul dalam 15 menit setelah pembayaran, coba keluar dan masuk kembali ke akun Mobile Legends. Apabila masih belum ada, hubungi CS dengan menyertakan nomor invoice dan User ID."),
+        ],
+    });
+
+    articles.push(Article {
+        slug: s("rutz-cup-season-3"),
+        title: s("Rutz Cup Season 3 Segera Dibuka, Total Hadiah Rp15 Juta"),
+        category: s("Komunitas"),
+        date: s("18 Des 2026"),
+        author: s("Komunitas Rutz Game"),
+        read_time: s("3 menit"),
+        excerpt: s("Turnamen Mobile Legends dan Valorant untuk komunitas akan kembali digelar Januari 2027. Pendaftaran dibuka untuk 64 tim."),
+        paragraphs: vec![
+            s("Rutz Cup kembali hadir untuk musim ketiga. Turnamen komunitas ini akan mempertandingkan Mobile Legends: Bang Bang dan Valorant dengan total hadiah Rp15 juta serta merchandise eksklusif."),
+            s("Pendaftaran dibuka mulai 5 Januari 2027 dan ditutup setelah 64 tim terdaftar. Setiap tim terdiri dari lima pemain inti dan maksimal dua pemain cadangan. Peserta wajib bergabung ke server Discord Rutz Game untuk mendapatkan info jadwal dan ruang pertandingan."),
+            s("Babak penyisihan akan dimainkan secara online, sedangkan grand final direncanakan digelar hibrida di Jakarta. Seluruh pertandingan akan disiarkan langsung di kanal YouTube komunitas kami."),
+            s("Ikuti terus halaman Komunitas dan pengumuman di Discord untuk mendapatkan tautan pendaftaran. Sampai jumpa di arena!"),
+        ],
+    });
+
+    articles.push(Article {
+        slug: s("bayar-pakai-bank-internasional"),
+        title: s("Bayar Pakai Bank Internasional? Ini Hal yang Perlu Diketahui"),
+        category: s("Tips"),
+        date: s("16 Des 2026"),
+        author: s("Redaksi Rutz Game"),
+        read_time: s("5 menit"),
+        excerpt: s("Pembeli dari luar negeri bisa membayar dengan bank internasional. Pahami kurs, biaya admin, dan waktu verifikasi sebelum transfer."),
+        paragraphs: vec![
+            s("Rutz Game sekarang menerima pembayaran dari bank internasional seperti Maybank, OCBC, UOB, DBS, HSBC, Standard Chartered, Citibank, dan Wise. Fitur ini memudahkan pelanggan yang tinggal di luar Indonesia atau tidak memiliki rekening bank lokal."),
+            s("Semua harga di situs ditampilkan dalam Rupiah. Saat membayar dari rekening luar negeri, bank kamu akan mengonversi nominal tersebut ke mata uang lokal menggunakan kurs yang berlaku. Biaya admin yang tertera di invoice adalah biaya layanan Rutz Game dan belum termasuk biaya kurs bank."),
+            s("Gunakan nomor referensi atau virtual account internasional yang muncul di halaman invoice. Cantumkan nomor invoice pada kolom berita transfer jika diminta. Untuk transfer SWIFT, gunakan kode bank yang tertera di halaman pembayaran."),
+            s("Verifikasi transfer internasional biasanya membutuhkan 1x24 jam kerja, tergantung bank pengirim. Setelah dana diterima, pesanan langsung diproses. Jika membutuhkan bantuan, kirim bukti transfer ke CS kami."),
+        ],
+    });
+
+    articles
+}
+
+fn build_payments() -> Vec<Payment> {
+    let mut payments: Vec<Payment> = Vec::new();
+
+    payments.push(Payment { code: s("qris"), name: s("QRIS"), kind: s("qris"), country: s("Indonesia"), currency: s("IDR"), fee: 0, abbr: s("QRIS"), color: s("#ee4d5a"), note: s("Satu QR untuk semua bank & e-wallet. Scan, bayar, selesai.") });
+
+    payments.push(Payment { code: s("bca"), name: s("Bank BCA"), kind: s("domestic"), country: s("Indonesia"), currency: s("IDR"), fee: 0, abbr: s("BCA"), color: s("#0060af"), note: s("Virtual Account BCA. Verifikasi otomatis 24 jam.") });
+    payments.push(Payment { code: s("mandiri"), name: s("Bank Mandiri"), kind: s("domestic"), country: s("Indonesia"), currency: s("IDR"), fee: 2500, abbr: s("MDR"), color: s("#f2b705"), note: s("Virtual Account Mandiri / Livin'. Verifikasi otomatis.") });
+    payments.push(Payment { code: s("bni"), name: s("Bank BNI"), kind: s("domestic"), country: s("Indonesia"), currency: s("IDR"), fee: 2500, abbr: s("BNI"), color: s("#0f6d5b"), note: s("Virtual Account BNI. Verifikasi otomatis.") });
+    payments.push(Payment { code: s("bri"), name: s("Bank BRI"), kind: s("domestic"), country: s("Indonesia"), currency: s("IDR"), fee: 2500, abbr: s("BRI"), color: s("#00529c"), note: s("Virtual Account BRI / BRImo. Verifikasi otomatis.") });
+    payments.push(Payment { code: s("bsi"), name: s("Bank Syariah Indonesia"), kind: s("domestic"), country: s("Indonesia"), currency: s("IDR"), fee: 2500, abbr: s("BSI"), color: s("#00a39d"), note: s("Virtual Account BSI Mobile. Verifikasi otomatis.") });
+    payments.push(Payment { code: s("permata"), name: s("Bank Permata"), kind: s("domestic"), country: s("Indonesia"), currency: s("IDR"), fee: 2500, abbr: s("PRMT"), color: s("#1c9a4b"), note: s("Virtual Account Permata. Verifikasi otomatis.") });
+    payments.push(Payment { code: s("cimb"), name: s("CIMB Niaga"), kind: s("domestic"), country: s("Indonesia"), currency: s("IDR"), fee: 2500, abbr: s("CIMB"), color: s("#9b1b30"), note: s("Virtual Account CIMB Niaga / OCTO Pay.") });
+    payments.push(Payment { code: s("danamon"), name: s("Bank Danamon"), kind: s("domestic"), country: s("Indonesia"), currency: s("IDR"), fee: 2500, abbr: s("DMN"), color: s("#f47b20"), note: s("Virtual Account Danamon. Verifikasi otomatis.") });
+
+    payments.push(Payment { code: s("maybank"), name: s("Maybank"), kind: s("international"), country: s("Malaysia"), currency: s("MYR"), fee: 15000, abbr: s("MBB"), color: s("#ffcc00"), note: s("Transfer internasional. Nominal dikonversi dari MYR oleh bank.") });
+    payments.push(Payment { code: s("ocbc"), name: s("OCBC Bank"), kind: s("international"), country: s("Singapura"), currency: s("SGD"), fee: 15000, abbr: s("OCBC"), color: s("#e60012"), note: s("Transfer internasional. Nominal dikonversi dari SGD oleh bank.") });
+    payments.push(Payment { code: s("uob"), name: s("UOB"), kind: s("international"), country: s("Singapura"), currency: s("SGD"), fee: 15000, abbr: s("UOB"), color: s("#0e3b8a"), note: s("Transfer internasional. Nominal dikonversi dari SGD oleh bank.") });
+    payments.push(Payment { code: s("dbs"), name: s("DBS Bank"), kind: s("international"), country: s("Singapura"), currency: s("SGD"), fee: 15000, abbr: s("DBS"), color: s("#e60012"), note: s("Transfer internasional. Nominal dikonversi dari SGD oleh bank.") });
+    payments.push(Payment { code: s("hsbc"), name: s("HSBC"), kind: s("international"), country: s("Hong Kong"), currency: s("HKD"), fee: 20000, abbr: s("HSBC"), color: s("#db0011"), note: s("Transfer internasional. Nominal dikonversi dari HKD oleh bank.") });
+    payments.push(Payment { code: s("scb"), name: s("Standard Chartered"), kind: s("international"), country: s("Singapura / UK"), currency: s("SGD / GBP"), fee: 20000, abbr: s("SC"), color: s("#0473ea"), note: s("Transfer internasional. Nominal dikonversi oleh bank pengirim.") });
+    payments.push(Payment { code: s("citi"), name: s("Citibank"), kind: s("international"), country: s("Global"), currency: s("USD"), fee: 20000, abbr: s("CITI"), color: s("#003b70"), note: s("Transfer internasional. Nominal dikonversi dari USD oleh bank.") });
+    payments.push(Payment { code: s("wise"), name: s("Wise"), kind: s("international"), country: s("Global"), currency: s("Multi-currency"), fee: 10000, abbr: s("WISE"), color: s("#9fe870"), note: s("Transfer multi-currency dengan kurs real-time.") });
+
+    payments
+}
+
+fn build_store() -> Store {
+    let orders = load_orders();
+    let mut seq: u64 = orders.len() as u64;
+    for o in &orders {
+        let num = order_sequence(&o.id);
+        if num > seq {
+            seq = num;
+        }
+    }
+    Store {
+        orders: orders,
+        messages: load_messages(),
+        next_seq: seq,
+    }
+}
+
+fn order_sequence(id: &str) -> u64 {
+    // ID berbentuk RG-00012-345 (nomor urut boleh lebih dari 5 digit)
+    if !id.starts_with("RG-") {
+        return 0;
+    }
+    let rest = &id[3..];
+    match rest.split_once('-') {
+        Some((num, _)) => match num.parse::<u64>() {
+            Ok(n) => n,
+            Err(_) => 0,
+        },
+        None => 0,
+    }
+}
+
+fn seed_messages() -> Vec<CommunityMessage> {
+    let mut messages: Vec<CommunityMessage> = Vec::new();
+    messages.push(CommunityMessage { name: s("Raka"), game: s("Mobile Legends"), message: s("Top up 86 diamond jam 2 pagi, masuk 2 menit. Gila cepat banget!") });
+    messages.push(CommunityMessage { name: s("Nadia"), game: s("Genshin Impact"), message: s("Pertama kali pakai QRIS, scan langsung kebaca. UID dan server juga diingetin di form, jadi aman.") });
+    messages.push(CommunityMessage { name: s("Bima"), game: s("Valorant"), message: s("Beli VP pakai virtual account BCA, verifikasi otomatis. CS-nya juga ramah waktu aku salah masukin Riot ID.") });
+    messages.push(CommunityMessage { name: s("Sora"), game: s("Free Fire"), message: s("Sering ikut Rutz Cup, komunitasnya aktif dan turnamennya rapi. Recommended buat cari duo!") });
+    messages.push(CommunityMessage { name: s("Kevin"), game: s("Roblox"), message: s("Bayar dari Singapura pakai OCBC, kursnya jelas dan invoice-nya gampang diikuti. Robux masuk sore itu juga.") });
+    messages
+}
+
+// ---------------------------------------------------------------------------
+// Penyimpanan sederhana berbasis TSV
+// ---------------------------------------------------------------------------
+
+fn clean_field(input: &str) -> String {
+    let mut out = String::new();
+    for ch in input.chars() {
+        if ch == '\t' || ch == '\n' || ch == '\r' {
+            out.push(' ');
+        } else {
+            out.push(ch);
+        }
+    }
+    out
+}
+
+fn load_orders() -> Vec<Order> {
+    let mut orders: Vec<Order> = Vec::new();
+    let text = match fs::read_to_string("data/orders.tsv") {
+        Ok(t) => t,
+        Err(_) => return orders,
+    };
+    for line in text.lines() {
+        if line.trim().is_empty() {
+            continue;
+        }
+        let parts: Vec<&str> = line.split('\t').collect();
+        if parts.len() < 12 {
+            continue;
+        }
+        let subtotal = parts[7].parse::<u64>().unwrap_or(0);
+        let fee = parts[8].parse::<u64>().unwrap_or(0);
+        let total = parts[9].parse::<u64>().unwrap_or(0);
+        orders.push(Order {
+            id: s(parts[0]),
+            game: s(parts[1]),
+            package_code: s(parts[2]),
+            user_id: s(parts[3]),
+            zone_id: s(parts[4]),
+            contact: s(parts[5]),
+            payment: s(parts[6]),
+            subtotal: subtotal,
+            fee: fee,
+            total: total,
+            status: s(parts[10]),
+            va_number: s(parts[11]),
+        });
+    }
+    orders
+}
+
+fn save_orders(orders: &Vec<Order>) {
+    let mut out = String::new();
+    for o in orders {
+        out.push_str(&clean_field(&o.id));
+        out.push('\t');
+        out.push_str(&clean_field(&o.game));
+        out.push('\t');
+        out.push_str(&clean_field(&o.package_code));
+        out.push('\t');
+        out.push_str(&clean_field(&o.user_id));
+        out.push('\t');
+        out.push_str(&clean_field(&o.zone_id));
+        out.push('\t');
+        out.push_str(&clean_field(&o.contact));
+        out.push('\t');
+        out.push_str(&clean_field(&o.payment));
+        out.push('\t');
+        out.push_str(&o.subtotal.to_string());
+        out.push('\t');
+        out.push_str(&o.fee.to_string());
+        out.push('\t');
+        out.push_str(&o.total.to_string());
+        out.push('\t');
+        out.push_str(&clean_field(&o.status));
+        out.push('\t');
+        out.push_str(&clean_field(&o.va_number));
+        out.push('\n');
+    }
+    let _ = fs::write("data/orders.tsv", out);
+}
+
+fn load_messages() -> Vec<CommunityMessage> {
+    let mut messages: Vec<CommunityMessage> = Vec::new();
+    let text = match fs::read_to_string("data/community.tsv") {
+        Ok(t) => t,
+        Err(_) => return seed_messages(),
+    };
+    for line in text.lines() {
+        if line.trim().is_empty() {
+            continue;
+        }
+        let parts: Vec<&str> = line.split('\t').collect();
+        if parts.len() < 3 {
+            continue;
+        }
+        messages.push(CommunityMessage {
+            name: s(parts[0]),
+            game: s(parts[1]),
+            message: s(parts[2]),
+        });
+    }
+    messages
+}
+
+fn save_messages(messages: &Vec<CommunityMessage>) {
+    let mut out = String::new();
+    for m in messages {
+        out.push_str(&clean_field(&m.name));
+        out.push('\t');
+        out.push_str(&clean_field(&m.game));
+        out.push('\t');
+        out.push_str(&clean_field(&m.message));
+        out.push('\n');
+    }
+    let _ = fs::write("data/community.tsv", out);
+}
+
+// ---------------------------------------------------------------------------
+// Utilitas teks, angka, URL, HTML
+// ---------------------------------------------------------------------------
+
+fn format_rp(amount: u64) -> String {
+    let raw = amount.to_string();
+    let digits: Vec<char> = raw.chars().collect();
+    let len = digits.len();
+    let mut out = String::from("Rp");
+    for i in 0..len {
+        if i > 0 && (len - i) % 3 == 0 {
+            out.push('.');
+        }
+        out.push(digits[i]);
+    }
+    out
+}
+
+fn rating_text(rating_x10: u64) -> String {
+    format!("{}.{}", rating_x10 / 10, rating_x10 % 10)
+}
+
+fn discount_percent(price: u64, old_price: u64) -> u64 {
+    if old_price > price && old_price > 0 {
+        ((old_price - price) * 100) / old_price
+    } else {
+        0
+    }
+}
+
+fn esc(input: &str) -> String {
+    let mut out = String::new();
+    for ch in input.chars() {
+        match ch {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&#39;"),
+            _ => out.push(ch),
+        }
+    }
+    out
+}
+
+fn url_decode(input: &str) -> String {
+    let bytes = input.as_bytes();
+    let mut out: Vec<u8> = Vec::new();
+    let mut i: usize = 0;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if b == b'%' && i + 2 < bytes.len() {
+            let hi = hex_val(bytes[i + 1]);
+            let lo = hex_val(bytes[i + 2]);
+            if hi >= 0 && lo >= 0 {
+                out.push((hi * 16 + lo) as u8);
+                i += 3;
+                continue;
+            }
+        }
+        if b == b'+' {
+            out.push(b' ');
+        } else {
+            out.push(b);
+        }
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).to_string()
+}
+
+fn hex_val(b: u8) -> i32 {
+    if b >= b'0' && b <= b'9' {
+        (b - b'0') as i32
+    } else if b >= b'a' && b <= b'f' {
+        (b - b'a' + 10) as i32
+    } else if b >= b'A' && b <= b'F' {
+        (b - b'A' + 10) as i32
+    } else {
+        -1
+    }
+}
+
+fn parse_form(body: &str) -> HashMap<String, String> {
+    let mut map: HashMap<String, String> = HashMap::new();
+    for pair in body.split('&') {
+        if pair.is_empty() {
+            continue;
+        }
+        match pair.split_once('=') {
+            Some((k, v)) => {
+                map.insert(url_decode(k), url_decode(v));
+            }
+            None => {
+                map.insert(url_decode(pair), String::new());
+            }
+        }
+    }
+    map
+}
+
+fn form_get(map: &HashMap<String, String>, key: &str) -> String {
+    match map.get(key) {
+        Some(v) => v.trim().to_string(),
+        None => String::new(),
+    }
+}
+
+fn query_get(query: &str, key: &str) -> String {
+    let map = parse_form(query);
+    form_get(&map, key)
+}
+
+fn find_game_index(games: &Vec<Game>, slug: &str) -> Option<usize> {
+    let mut idx: usize = 0;
+    while idx < games.len() {
+        if games[idx].slug == slug {
+            return Some(idx);
+        }
+        idx += 1;
+    }
+    None
+}
+
+fn find_article_index(articles: &Vec<Article>, slug: &str) -> Option<usize> {
+    let mut idx: usize = 0;
+    while idx < articles.len() {
+        if articles[idx].slug == slug {
+            return Some(idx);
+        }
+        idx += 1;
+    }
+    None
+}
+
+fn find_payment_index(payments: &Vec<Payment>, code: &str) -> Option<usize> {
+    let mut idx: usize = 0;
+    while idx < payments.len() {
+        if payments[idx].code == code {
+            return Some(idx);
+        }
+        idx += 1;
+    }
+    None
+}
+
+fn find_order_index(orders: &Vec<Order>, id: &str) -> Option<usize> {
+    let mut idx: usize = 0;
+    while idx < orders.len() {
+        if orders[idx].id == id {
+            return Some(idx);
+        }
+        idx += 1;
+    }
+    None
+}
+
+fn find_package<'a>(game: &'a Game, code: &str) -> Option<&'a Package> {
+    for product in &game.products {
+        for pack in &product.packages {
+            if pack.code == code {
+                return Some(pack);
+            }
+        }
+    }
+    None
+}
+
+fn find_package_product(packages: &Vec<Package>, code: &str) -> i64 {
+    let mut idx: usize = 0;
+    while idx < packages.len() {
+        if packages[idx].code == code {
+            return idx as i64;
+        }
+        idx += 1;
+    }
+    -1
+}
+
+fn theme_class(theme: &str) -> String {
+    format!("theme-{}", theme)
+}
+
+fn game_logo_variant(slug: &str) -> String {
+    if slug == "free-fire" {
+        return String::from("is-wide");
+    }
+    if slug == "pubg-mobile" {
+        return String::from("is-contain");
+    }
+    String::new()
+}
+
+fn tag_html(tag: &str) -> String {
+    if tag.is_empty() {
+        String::new()
+    } else {
+        format!("<span class=\"tag\">{}</span>", esc(tag))
+    }
+}
+
+fn badge_html(badge: &str) -> String {
+    if badge.is_empty() {
+        String::new()
+    } else {
+        format!("<span class=\"mini-badge\">{}</span>", esc(badge))
+    }
+}
+
+// ---------------------------------------------------------------------------
+// HTTP: request, response, static files
+// ---------------------------------------------------------------------------
+
+#[derive(Drop)]
+struct Request {
+    method: String,
+    path: String,
+    query: String,
+    body: String,
+    lang: String,
+}
+
+fn send_bytes(stream: &mut std::net::TcpStream, status: &str, content_type: &str, body: &[u8]) {
+    send_bytes_mode(stream, status, content_type, body, true);
+}
+
+fn send_bytes_mode(stream: &mut std::net::TcpStream, status: &str, content_type: &str, body: &[u8], include_body: bool) {
+    let head = format!("HTTP/1.1 {}\r\nContent-Type: {}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\nX-Content-Type-Options: nosniff\r\n\r\n", status, content_type, body.len());
+    let _ = stream.write_all(head.as_bytes());
+    if include_body {
+        let _ = stream.write_all(body);
+    }
+    let _ = stream.flush();
+}
+
+fn send_html(stream: &mut std::net::TcpStream, status: &str, body: &str) {
+    send_bytes(stream, status, "text/html; charset=utf-8", body.as_bytes());
+}
+
+fn send_html_head(stream: &mut std::net::TcpStream, status: &str, body: &str) {
+    send_bytes_mode(stream, status, "text/html; charset=utf-8", body.as_bytes(), false);
+}
+
+fn send_redirect(stream: &mut std::net::TcpStream, location: &str) {
+    send_redirect_lang(stream, location, "");
+}
+
+fn send_redirect_lang(stream: &mut std::net::TcpStream, location: &str, set_lang: &str) {
+    let cookie = if set_lang.is_empty() {
+        String::new()
+    } else {
+        format!("Set-Cookie: rutz_lang={}; Path=/; Max-Age=31536000; SameSite=Lax\r\n", set_lang)
+    };
+    let head = format!("HTTP/1.1 303 See Other\r\nLocation: {}\r\n{}Content-Length: 0\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n", location, cookie);
+    let _ = stream.write_all(head.as_bytes());
+    let _ = stream.flush();
+}
+
+fn language_from_headers(head: &str) -> String {
+    for line in head.lines() {
+        let trimmed = line.trim();
+        let lower = trimmed.to_lowercase();
+        if lower.starts_with("cookie:") {
+            let raw = trimmed[7..].trim();
+            for part in raw.split(';') {
+                let p = part.trim();
+                if p == "rutz_lang=en" {
+                    return String::from("en");
+                }
+                if p == "rutz_lang=id" {
+                    return String::from("id");
+                }
+            }
+        }
+    }
+    String::from("id")
+}
+
+fn safe_next_path(next: &str) -> String {
+    let t = if next.is_empty() { "/" } else { next };
+    if !t.starts_with('/') || t.starts_with("//") || t.starts_with("/\\") || t.starts_with("/lang/") {
+        return String::from("/");
+    }
+    if t.contains('\r') || t.contains('\n') || t.contains("://") {
+        return String::from("/");
+    }
+    String::from(t)
+}
+
+fn handle_lang(stream: &mut std::net::TcpStream, path: &str, query: &str) {
+    let code = &path[6..];
+    if code != "en" && code != "id" {
+        send_redirect(stream, "/");
+        return;
+    }
+    let next = query_get(query, "next");
+    let target = safe_next_path(&next);
+    send_redirect_lang(stream, &target, code);
+}
+
+fn translate_page(page: &str, lang: &str) -> String {
+    if lang == "en" {
+        localize_en(page)
+    } else {
+        page.to_string()
+    }
+}
+
+fn read_request(stream: &mut std::net::TcpStream) -> Option<Request> {
+    let mut raw: Vec<u8> = Vec::new();
+    let mut buf = [0u8; 8192];
+    let mut header_end: usize = 0;
+    let mut have_head = false;
+    let mut content_length: usize = 0;
+    let mut guard: usize = 0;
+    while guard < 2000 {
+        guard += 1;
+        let n = match stream.read(&mut buf) {
+            Ok(v) => v,
+            Err(_) => break,
+        };
+        if n == 0 {
+            break;
+        }
+        let mut i: usize = 0;
+        while i < n {
+            raw.push(buf[i]);
+            i += 1;
+        }
+        if !have_head {
+            match find_bytes(&raw, b"\r\n\r\n") {
+                Some(pos) => {
+                    header_end = pos + 4;
+                    have_head = true;
+                    let head_text = String::from_utf8_lossy(&raw[..pos]).to_string();
+                    content_length = parse_content_length(&head_text);
+                    if raw.len() >= header_end + content_length {
+                        break;
+                    }
+                }
+                None => {
+                    if raw.len() > 65536 {
+                        return None;
+                    }
+                }
+            }
+        } else if raw.len() >= header_end + content_length {
+            break;
+        }
+    }
+    if !have_head {
+        return None;
+    }
+    let head_text = String::from_utf8_lossy(&raw[..header_end]).to_string();
+    let first = head_text.lines().next().unwrap_or("");
+    let mut parts = first.split_whitespace();
+    let method = parts.next().unwrap_or("").to_string();
+    let target = parts.next().unwrap_or("/").to_string();
+    let mut path = target.clone();
+    let mut query = String::new();
+    match target.split_once('?') {
+        Some((p, q)) => {
+            path = p.to_string();
+            query = q.to_string();
+        }
+        None => {}
+    }
+    let mut body_end = header_end + content_length;
+    if body_end > raw.len() {
+        body_end = raw.len();
+    }
+    let body = if body_end > header_end {
+        String::from_utf8_lossy(&raw[header_end..body_end]).to_string()
+    } else {
+        String::new()
+    };
+    if method.is_empty() || path.is_empty() {
+        return None;
+    }
+    Some(Request { method: method, path: path, query: query, body: body, lang: language_from_headers(&head_text) })
+}
+
+fn find_bytes(haystack: &Vec<u8>, needle: &[u8]) -> Option<usize> {
+    if needle.is_empty() || haystack.len() < needle.len() {
+        return None;
+    }
+    let limit = haystack.len() - needle.len();
+    let mut i: usize = 0;
+    while i <= limit {
+        let mut ok = true;
+        let mut j: usize = 0;
+        while j < needle.len() {
+            if haystack[i + j] != needle[j] {
+                ok = false;
+                break;
+            }
+            j += 1;
+        }
+        if ok {
+            return Some(i);
+        }
+        i += 1;
+    }
+    None
+}
+
+fn parse_content_length(head: &str) -> usize {
+    for line in head.lines() {
+        let lower = line.trim().to_lowercase();
+        if lower.starts_with("content-length:") {
+            let val = lower[15..].trim();
+            match val.parse::<usize>() {
+                Ok(n) => return n,
+                Err(_) => return 0,
+            }
+        }
+    }
+    0
+}
+
+// == MARKER_TEMPLATES ==
+fn main() {
+    let _ = fs::create_dir_all("data");
+    let games = build_games();
+    let articles = build_articles();
+    let payments = build_payments();
+    let mut store = build_store();
+    println!("Rutz Game: {} game, {} artikel, {} pembayaran, {} pesanan, {} pesan komunitas", games.len(), articles.len(), payments.len(), store.orders.len(), store.messages.len());
+    let read_timeout = std::time::Duration::from_secs(2);
+    for stream in TcpListener::bind("0.0.0.0:8080").unwrap().incoming() {
+        match stream {
+            Ok(mut stream) => {
+                // Browser bisa membuka koneksi spekulatif (preconnect) tanpa
+                // langsung mengirim request. Batas waktu baca mencegah koneksi
+                // diam memblokir klien lain (server ini single-threaded).
+                let _ = stream.set_read_timeout(Some(read_timeout));
+                match read_request(&mut stream) {
+                    Some(req) => {
+                        route_request(&mut stream, &req, &games, &articles, &payments, &mut store);
+                    }
+                    None => {}
+                }
+            }
+            Err(_) => {}
+        }
+    }
+}
+
+fn route_request(stream: &mut std::net::TcpStream, req: &Request, games: &Vec<Game>, articles: &Vec<Article>, payments: &Vec<Payment>, store: &mut Store) {
+    let path = req.path.as_str();
+    let method = req.method.as_str();
+    let head_only = method == "HEAD";
+    route_assets(stream, path, head_only);
+    if path.starts_with("/assets/") || path == "/favicon.svg" || path == "/robots.txt" {
+        return;
+    }
+    if method == "POST" && path == "/order" {
+        handle_order(stream, req, games, payments, store);
+        return;
+    }
+    if method == "POST" && (path == "/community" || path == "/komunitas") {
+        handle_community(stream, req, store);
+        return;
+    }
+    if method == "POST" && path.starts_with("/invoice/") && path.ends_with("/confirm") {
+        handle_confirm(stream, path, store);
+        return;
+    }
+    if method != "GET" && method != "HEAD" {
+        let err_page = page_simple("Metode tidak didukung", "Metode tidak didukung", "Kembali ke beranda", "/");
+        send_html(stream, "405 Method Not Allowed", &translate_page(&err_page, &req.lang));
+        return;
+    }
+    if path.starts_with("/lang/") {
+        handle_lang(stream, path, &req.query);
+        return;
+    }
+    let full_target = if req.query.is_empty() { req.path.clone() } else { format!("{}?{}", req.path, req.query) };
+    let html = dispatch_page(&full_target, &req.query, games, articles, payments, store);
+    match html {
+        Some(page) => {
+            let out = translate_page(&page, &req.lang);
+            if head_only {
+                send_html_head(stream, "200 OK", &out);
+            } else {
+                send_html(stream, "200 OK", &out);
+            }
+        }
+        None => {
+            let missing = translate_page(&page_simple("Halaman tidak ditemukan", "Halaman yang kamu cari tidak ada atau sudah dipindahkan.", "Kembali ke beranda", "/"), &req.lang);
+            if head_only {
+                send_html_head(stream, "404 Not Found", &missing);
+            } else {
+                send_html(stream, "404 Not Found", &missing);
+            }
+        }
+    }
+}
+
+fn route_assets(stream: &mut std::net::TcpStream, path: &str, head_only: bool) {
+    let include_body = !head_only;
+    if path == "/assets/styles.css" {
+        send_file(stream, "public/assets/styles.css", "text/css; charset=utf-8", include_body);
+    } else if path == "/assets/app.js" {
+        send_file(stream, "public/assets/app.js", "application/javascript; charset=utf-8", include_body);
+    } else if path == "/assets/qris.png" {
+        send_file(stream, "public/assets/qris.png", "image/png", include_body);
+    } else if path == "/assets/background.jpg" {
+        send_file(stream, "public/assets/background.jpg", "image/jpeg", include_body);
+    } else if route_game_asset(stream, path, include_body) {
+        // logo/banner 8 game di /assets/games/ sudah dikirim
+    } else if path == "/favicon.svg" {
+        send_file(stream, "public/assets/favicon.svg", "image/svg+xml", include_body);
+    } else if path == "/robots.txt" {
+        send_bytes_mode(stream, "200 OK", "text/plain; charset=utf-8", b"User-agent: *\nAllow: /\n", include_body);
+    } else if path.starts_with("/assets/") {
+        send_bytes_mode(stream, "404 Not Found", "text/plain; charset=utf-8", b"not found", include_body);
+    }
+}
+
+fn route_game_asset(stream: &mut std::net::TcpStream, path: &str, include_body: bool) -> bool {
+    let names = ["mobile-legends", "free-fire", "genshin-impact", "valorant", "pubg-mobile", "honkai-star-rail", "roblox", "steam-wallet"];
+    let mut i: usize = 0;
+    while i < names.len() {
+        let slug = names[i];
+        let logo_route = format!("/assets/games/{}-logo.png", slug);
+        if path == logo_route {
+            let file = format!("public/assets/games/{}-logo.png", slug);
+            send_file(stream, &file, "image/png", include_body);
+            return true;
+        }
+        let banner_route = format!("/assets/games/{}-banner.jpg", slug);
+        if path == banner_route {
+            let file = format!("public/assets/games/{}-banner.jpg", slug);
+            send_file(stream, &file, "image/jpeg", include_body);
+            return true;
+        }
+        i += 1;
+    }
+    false
+}
+
+fn send_file(stream: &mut std::net::TcpStream, file_path: &str, content_type: &str, include_body: bool) {
+    match fs::read(file_path) {
+        Ok(bytes) => send_bytes_mode(stream, "200 OK", content_type, &bytes, include_body),
+        Err(_) => send_bytes_mode(stream, "404 Not Found", "text/plain; charset=utf-8", b"not found", include_body),
+    }
+}
+
+fn dispatch_page(target: &str, query: &str, games: &Vec<Game>, articles: &Vec<Article>, payments: &Vec<Payment>, store: &Store) -> Option<String> {
+    let path = match target.split_once('?') {
+        Some((p, _)) => p,
+        None => target,
+    };
+    if path == "/" || path == "/beranda" {
+        return Some(render_home(games, articles, payments));
+    }
+    if path == "/games" || path == "/game-list" {
+        return Some(render_games(games, payments, query));
+    }
+    if path == "/komunitas" {
+        return Some(render_community(store, games, payments, query));
+    }
+    if path == "/news" {
+        return Some(render_news(articles, payments));
+    }
+    if path == "/panduan" || path == "/info" {
+        return Some(render_guide(articles, payments));
+    }
+    if path == "/lacak" {
+        let id = query_get(query, "id");
+        if !id.is_empty() {
+            let clean = id.trim().to_uppercase();
+            let target_invoice = format!("/invoice/{}", clean);
+            return Some(page_redirect_html(&target_invoice));
+        }
+        return Some(render_tracking(payments, query));
+    }
+    if path.starts_with("/game/") {
+        let slug = &path[6..] as &str;
+        match find_game_index(games, slug) {
+            Some(idx) => {
+                let err = query_get(query, "error");
+                return Some(render_game(&games[idx], games, payments, &err));
+            }
+            None => return None,
+        }
+    }
+    if path.starts_with("/news/") {
+        let slug = &path[6..] as &str;
+        match find_article_index(articles, slug) {
+            Some(idx) => return Some(render_article(&articles[idx], articles, payments)),
+            None => return None,
+        }
+    }
+    if path.starts_with("/invoice/") {
+        let id = &path[9..] as &str;
+        if id.ends_with("/confirm") {
+            return None;
+        }
+        return match find_order_index(&store.orders, id) {
+            Some(idx) => Some(render_invoice(&store.orders[idx], games, payments, query)),
+            None => Some(page_simple("Invoice tidak ditemukan", "Nomor invoice tidak terdaftar. Periksa kembali penulisannya atau buat pesanan baru.", "Cari invoice lain", "/lacak")),
+        };
+    }
+    None
+}
+
+fn page_redirect_html(target: &str) -> String {
+    format!("<!DOCTYPE html><html lang=\"id\"><head><meta charset=\"UTF-8\"><meta http-equiv=\"refresh\" content=\"0;url={}\"><title>Mengalihkan…</title></head><body><p>Mengalihkan ke <a href=\"{}\">{}</a>…</p></body></html>", esc(target), esc(target), esc(target))
+}
+
+// ---------------------------------------------------------------------------
+// Layout bersama: head, navbar, footer
+// ---------------------------------------------------------------------------
+
+fn nav_link(href: &str, label: &str, key: &str, active: &str) -> String {
+    let cls = if key == active { " active" } else { "" };
+    format!("<a class=\"nav-link{}\" href=\"{}\">{}</a>", cls, href, label)
+}
+
+fn page_start(title: &str, description: &str, active: &str) -> String {
+    format!(
+        "<!DOCTYPE html>\n<html lang=\"id\">\n<head>\n<meta charset=\"UTF-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n<title>{} — Rutz Game</title>\n<meta name=\"description\" content=\"{}\">\n<meta name=\"theme-color\" content=\"#090d19\">\n<meta property=\"og:title\" content=\"{} — Rutz Game\">\n<meta property=\"og:description\" content=\"{}\">\n<link rel=\"icon\" type=\"image/svg+xml\" href=\"/favicon.svg\">\n<link rel=\"preconnect\" href=\"https://fonts.googleapis.com\">\n<link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin>\n<link href=\"https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap\" rel=\"stylesheet\">\n<link rel=\"stylesheet\" href=\"/assets/styles.css\">\n</head>\n<body class=\"page-{}\">\n<div class=\"bg-aura\" aria-hidden=\"true\"><span></span><span></span><span></span></div>\n<div class=\"topbar\"><div class=\"container topbar-inner\"><span class=\"pulse-dot\"></span><span>Top up instan 24/7</span><span class=\"topbar-sep\">•</span><span>QRIS, Bank Indonesia &amp; Bank Internasional</span><span class=\"topbar-sep\">•</span><span>CS online 09.00–23.00 WIB</span></div></div>\n<header class=\"site-header\">\n<div class=\"container header-inner\">\n<a class=\"brand\" href=\"/\" aria-label=\"Rutz Game Beranda\"><span class=\"brand-mark\">☄</span><span class=\"brand-copy\"><strong>Rutz<span>Game</span></strong><small>Top Up &amp; Game Store</small></span></a>\n<nav class=\"nav-links\" id=\"navLinks\" aria-label=\"Navigasi utama\">{}{}{}{}{}</nav>\n<div class=\"header-actions\"><div class=\"lang-switch\" role=\"group\" aria-label=\"Pilih bahasa\"><a class=\"lang-btn\" data-lang=\"id\" href=\"/lang/id\" hreflang=\"id\" lang=\"id\">ID</a><a class=\"lang-btn\" data-lang=\"en\" href=\"/lang/en\" hreflang=\"en\" lang=\"en\">EN</a></div><a class=\"btn btn-ghost btn-sm\" href=\"/lacak\">Lacak Order</a><a class=\"btn btn-primary btn-sm\" href=\"/games\">Top Up</a><button class=\"nav-toggle\" type=\"button\" data-nav-toggle aria-label=\"Buka menu\"><span></span><span></span><span></span></button></div>\n</div>\n</header>\n<main class=\"site-main\">\n",
+        esc(title),
+        esc(description),
+        esc(title),
+        esc(description),
+        esc(active),
+        nav_link("/", "Beranda", "beranda", active),
+        nav_link("/games", "Game List", "games", active),
+        nav_link("/komunitas", "Komunitas", "komunitas", active),
+        nav_link("/news", "News", "news", active),
+        nav_link("/panduan", "Panduan", "panduan", active)
+    )
+}
+
+fn page_end() -> String {
+    String::from(
+        "</main>\n<footer class=\"site-footer\">\n<div class=\"container footer-grid\">\n<div class=\"footer-brand\"><a class=\"brand\" href=\"/\"><span class=\"brand-mark\">☄</span><span class=\"brand-copy\"><strong>Rutz<span>Game</span></strong><small>Top Up &amp; Game Store</small></span></a><p>Marketplace top up game dan komunitas gamers. Cepat, aman, dan bisa dibayar dengan cara favoritmu.</p><div class=\"footer-trust\"><span>✓ Proses otomatis</span><span>✓ Pembayaran terverifikasi</span><span>✓ CS responsif</span></div></div>\n<div class=\"footer-col\"><h4>Jelajahi</h4><a href=\"/\">Beranda</a><a href=\"/games\">Game List</a><a href=\"/komunitas\">Komunitas</a><a href=\"/news\">News</a></div>\n<div class=\"footer-col\"><h4>Bantuan</h4><a href=\"/panduan\">Informasi &amp; Panduan Order</a><a href=\"/panduan#pembayaran\">Metode Pembayaran</a><a href=\"/lacak\">Cek Invoice</a><a href=\"/panduan#faq\">FAQ</a></div>\n<div class=\"footer-col\"><h4>Pembayaran</h4><p class=\"footer-pay\">QRIS • BCA • Mandiri • BNI • BRI • BSI • Permata • CIMB Niaga • Danamon</p><p class=\"footer-pay\">Maybank • OCBC • UOB • DBS • HSBC • Standard Chartered • Citibank • Wise</p></div>\n</div>\n<div class=\"container footer-bottom\"><span>© 2026 Rutz Game. Fan-made store demo.</span><span>Dibangun dengan bahasa pemrograman Rattle ☄</span></div>\n</footer>\n<button class=\"to-top\" type=\"button\" data-to-top aria-label=\"Kembali ke atas\">↑</button>\n<script src=\"/assets/app.js\"></script>\n</body>\n</html>\n",
+    )
+}
+
+fn page_simple(title: &str, message: &str, cta: &str, href: &str) -> String {
+    let mut h = page_start(title, message, "");
+    h.push_str("<section class=\"section\"><div class=\"container center-box\"><div class=\"empty-card\"><div class=\"empty-icon\">☄</div><h1>");
+    h.push_str(&esc(title));
+    h.push_str("</h1><p>");
+    h.push_str(&esc(message));
+    h.push_str("</p><a class=\"btn btn-primary\" href=\"");
+    h.push_str(href);
+    h.push_str("\">");
+    h.push_str(&esc(cta));
+    h.push_str("</a></div></div></section>");
+    h.push_str(&page_end());
+    h
+}
+
+// ---------------------------------------------------------------------------
+// Komponen kartu
+// ---------------------------------------------------------------------------
+
+fn game_card(g: &Game) -> String {
+    let mut h = String::new();
+    h.push_str("<a class=\"game-card ");
+    h.push_str(&theme_class(&g.theme));
+    h.push_str("\" href=\"/game/");
+    h.push_str(&g.slug);
+    h.push_str("\">");
+    h.push_str("<div class=\"game-art has-photo art-");
+    h.push_str(&g.slug);
+    h.push_str("\"><img class=\"game-art-photo\" src=\"/assets/games/");
+    h.push_str(&g.slug);
+    h.push_str("-banner.jpg\" alt=\"\" loading=\"lazy\" decoding=\"async\"><span class=\"game-orbit\"></span><span class=\"game-mark has-logo ");
+    h.push_str(&game_logo_variant(&g.slug));
+    h.push_str("\"><img src=\"/assets/games/");
+    h.push_str(&g.slug);
+    h.push_str("-logo.png\" alt=\"");
+    h.push_str(&esc(&g.name));
+    h.push_str(" logo\" loading=\"lazy\" decoding=\"async\" width=\"116\" height=\"116\"></span>");
+    if !g.tag.is_empty() {
+        h.push_str("<span class=\"game-tag\">");
+        h.push_str(&esc(&g.tag));
+        h.push_str("</span>");
+    }
+    h.push_str("<span class=\"game-cat\">");
+    h.push_str(&esc(&g.category));
+    h.push_str("</span></div><div class=\"game-body\"><div class=\"game-kicker\"><span>");
+    h.push_str(&esc(&g.publisher));
+    h.push_str("</span><span class=\"rating\">★ ");
+    h.push_str(&rating_text(g.rating_x10));
+    h.push_str("</span></div><h3>");
+    h.push_str(&esc(&g.name));
+    h.push_str("</h3><p class=\"game-desc\">");
+    h.push_str(&esc(&g.genre));
+    h.push_str(" · ");
+    h.push_str(&g.sold.to_string());
+    h.push_str(" terjual</p><div class=\"game-foot\"><div><small>Mulai dari</small><strong>");
+    h.push_str(&format_rp(g.start_price));
+    h.push_str("</strong></div><span class=\"game-arrow\">→</span></div></div></a>");
+    h
+}
+
+fn payment_chip(p: &Payment) -> String {
+    format!("<span class=\"pay-chip\" title=\"{}\"><i class=\"pay-logo\" style=\"background:{}\">{}</i><span>{}</span></span>", esc(&p.note), p.color, esc(&p.abbr), esc(&p.name))
+}
+
+fn payment_badges(payments: &Vec<Payment>) -> String {
+    let mut h = String::from("<div class=\"pay-strip\">");
+    for p in payments {
+        h.push_str(&payment_chip(p));
+    }
+    h.push_str("</div>");
+    h
+}
+
+fn payment_cards_by_kind(payments: &Vec<Payment>, kind: &str) -> String {
+    let mut h = String::from("<div class=\"payment-grid\">");
+    for p in payments {
+        if p.kind != kind {
+            continue;
+        }
+        h.push_str("<div class=\"payment-card\"><i class=\"pay-logo pay-logo-lg\" style=\"background:");
+        h.push_str(&p.color);
+        h.push_str("\">");
+        h.push_str(&esc(&p.abbr));
+        h.push_str("</i><div><strong>");
+        h.push_str(&esc(&p.name));
+        h.push_str("</strong><small>");
+        h.push_str(&esc(&p.country));
+        h.push_str(" · ");
+        h.push_str(&esc(&p.currency));
+        h.push_str("</small><p>");
+        h.push_str(&esc(&p.note));
+        h.push_str("</p></div></div>");
+    }
+    h.push_str("</div>");
+    h
+}
+
+fn article_card(a: &Article) -> String {
+    format!("<a class=\"article-card\" href=\"/news/{}\"><div class=\"article-top\"><span class=\"article-cat\">{}</span><span class=\"article-date\">{}</span></div><h3>{}</h3><p>{}</p><div class=\"article-foot\"><span>{} · {} baca</span><span class=\"article-arrow\">Baca artikel →</span></div></a>", a.slug, esc(&a.category), esc(&a.date), esc(&a.title), esc(&a.excerpt), esc(&a.author), esc(&a.read_time))
+}
+
+fn steps_order_html() -> String {
+    String::from("<div class=\"steps-grid\"><div class=\"step-card\"><span class=\"step-num\">01</span><h3>Pilih Game</h3><p>Buka menu Game List, lalu pilih game yang ingin kamu top up.</p></div><div class=\"step-card\"><span class=\"step-num\">02</span><h3>Pilih Paket</h3><p>Tentukan produk dan nominal paket yang sesuai kebutuhan akunmu.</p></div><div class=\"step-card\"><span class=\"step-num\">03</span><h3>Isi Data</h3><p>Masukkan User ID / UID dan kontak. Tanpa perlu password akun.</p></div><div class=\"step-card\"><span class=\"step-num\">04</span><h3>Bayar</h3><p>Pilih QRIS, bank lokal, atau bank internasional, lalu selesaikan pembayaran.</p></div></div>")
+}
+
+fn cta_banner() -> String {
+    String::from("<section class=\"section section-cta\"><div class=\"container\"><div class=\"cta-card\"><div class=\"cta-copy\"><span class=\"eyebrow light\">SIAP TOP UP?</span><h2>Saldo game habis? Isi sekarang, main lagi dalam hitungan menit.</h2><p>Pilih game favoritmu dan bayar dengan QRIS, virtual account bank Indonesia, atau transfer bank internasional.</p><div class=\"cta-actions\"><a class=\"btn btn-light\" href=\"/games\">Lihat Semua Game →</a><a class=\"btn btn-outline-light\" href=\"/panduan\">Cara Order</a></div></div><div class=\"cta-orb\" aria-hidden=\"true\"><span>☄</span></div></div></div></section>")
+}
+
+fn payment_info_sections(payments: &Vec<Payment>) -> String {
+    let mut h = String::from("<section class=\"section\" id=\"pembayaran\"><div class=\"container\"><div class=\"section-head\"><div><span class=\"eyebrow\">METODE PEMBAYARAN</span><h2>Bayar dari mana saja.</h2></div><p>QRIS untuk semua bank dan e-wallet di Indonesia, virtual account dari bank lokal, serta transfer bank internasional untuk pelanggan luar negeri. Semua nominal ditampilkan dalam Rupiah.</p></div>");
+    h.push_str("<div class=\"pay-group\"><h3><span class=\"pay-group-icon\">▣</span> QRIS <small>Semua bank &amp; e-wallet Indonesia</small></h3>");
+    h.push_str(&payment_cards_by_kind(payments, "qris"));
+    h.push_str("</div><div class=\"pay-group\"><h3><span class=\"pay-group-icon\">▤</span> Bank Indonesia <small>Virtual Account · verifikasi otomatis</small></h3>");
+    h.push_str(&payment_cards_by_kind(payments, "domestic"));
+    h.push_str("</div><div class=\"pay-group\"><h3><span class=\"pay-group-icon\">▥</span> Bank Internasional <small>Transfer luar negeri · verifikasi 1×24 jam</small></h3>");
+    h.push_str(&payment_cards_by_kind(payments, "international"));
+    h.push_str("</div></div></section>");
+    h
+}
+
+fn faq_html() -> String {
+    String::from("<section class=\"section\" id=\"faq\"><div class=\"container\"><div class=\"section-head\"><div><span class=\"eyebrow\">FAQ</span><h2>Pertanyaan yang sering ditanya.</h2></div></div><div class=\"faq-list\"><details class=\"faq-item\"><summary>Apakah perlu login ke akun game?</summary><p>Tidak. Untuk semua game di Rutz Game, kamu hanya perlu memasukkan User ID / UID / Riot ID / username. Kami tidak pernah meminta password akun game kamu.</p></details><details class=\"faq-item\"><summary>Berapa lama pesanan diproses?</summary><p>Sebagian besar pesanan diproses otomatis dalam 1–10 menit setelah pembayaran terverifikasi. Transfer bank internasional membutuhkan verifikasi 1×24 jam kerja tergantung bank pengirim.</p></details><details class=\"faq-item\"><summary>Apakah QRIS bisa dipakai dari semua bank?</summary><p>Ya, selama aplikasi bank atau e-wallet kamu mendukung QRIS. Scan kode di halaman invoice, periksa nama merchant dan nominal, lalu konfirmasi pembayaran.</p></details><details class=\"faq-item\"><summary>Bagaimana jika item belum masuk?</summary><p>Simpan nomor invoice kamu, lalu hubungi CS melalui WhatsApp dengan menyertakan nomor invoice dan bukti pembayaran. Kami akan mengecek status pesananmu.</p></details><details class=\"faq-item\"><summary>Apakah harga sudah termasuk biaya admin?</summary><p>Biaya admin ditampilkan terpisah di formulir order dan dihitung otomatis ke total pembayaran. QRIS dan Bank BCA saat ini tanpa biaya admin.</p></details></div></div></section>")
+}
+
+// ---------------------------------------------------------------------------
+// Halaman: Beranda
+// ---------------------------------------------------------------------------
+
+fn render_home(games: &Vec<Game>, articles: &Vec<Article>, payments: &Vec<Payment>) -> String {
+    let mut h = page_start("Top Up Game Instan", "Top up game favoritmu dengan cepat dan aman di Rutz Game. QRIS, virtual account bank lokal, dan transfer bank internasional.", "beranda");
+    h.push_str("<section class=\"hero\"><div class=\"container hero-grid\"><div class=\"hero-copy\"><span class=\"pill\"><span class=\"pulse-dot\"></span> Marketplace top up game &amp; komunitas</span><h1>Top Up Game Favoritmu, <span class=\"grad-text\">Tanpa Ribet.</span></h1><p class=\"hero-sub\">Diamond, UC, Genesis Crystal, VP, Robux, sampai saldo Steam — langsung masuk ke akunmu. Pilih paket, isi ID, bayar via QRIS atau bank, selesai.</p><div class=\"hero-actions\"><a class=\"btn btn-primary btn-lg\" href=\"/games\">Lihat Game List →</a><a class=\"btn btn-ghost btn-lg\" href=\"#cara-order\">Cara Order</a></div><div class=\"hero-trust\"><span>✓ Tanpa login akun game</span><span>✓ Proses otomatis</span><span>✓ CS responsif</span></div></div><div class=\"hero-visual\" aria-hidden=\"true\"><div class=\"hero-panel\"><div class=\"hero-panel-top\"><span class=\"dots\"><i></i><i></i><i></i></span><span>rutz.game/checkout</span></div><div class=\"hero-panel-body\"><div class=\"hero-game-chip theme-violet\"><span class=\"chip-mark\">ML</span><div><strong>Mobile Legends</strong><small>Diamonds · 86 Diamond</small></div><b>Rp22.000</b></div><div class=\"hero-game-chip theme-orange\"><span class=\"chip-mark\">FF</span><div><strong>Free Fire</strong><small>Diamonds · 140 DM</small></div><b>Rp20.000</b></div><div class=\"hero-game-chip theme-gold\"><span class=\"chip-mark\">GI</span><div><strong>Genshin Impact</strong><small>Genesis Crystal · 300 GC</small></div><b>Rp45.000</b></div><div class=\"hero-pay-row\"><span class=\"pulse-dot\"></span><span>Pembayaran QRIS · Bank Lokal · Bank Internasional</span></div></div></div><div class=\"float-card float-a\">⚡ <strong>Instan</strong><small>rata-rata 2 menit</small></div><div class=\"float-card float-b\">★ <strong>4.8/5</strong><small>rating pembeli</small></div></div></div><div class=\"container hero-stats\"><div class=\"stat\"><strong>8</strong><span>Game populer</span></div><div class=\"stat\"><strong>3</strong><span>Kanal pembayaran</span></div><div class=\"stat\"><strong>24/7</strong><span>Order online</span></div><div class=\"stat\"><strong>100%</strong><span>Tanpa password</span></div></div></section>");
+    h.push_str("<section class=\"section\"><div class=\"container\"><div class=\"section-head\"><div><span class=\"eyebrow\">GAME POPULER</span><h2>Pilih game, lanjut top up.</h2></div><p>Delapan game paling sering diisi di Rutz Game. Klik kartu game untuk melihat semua produk, paket, dan harga.</p></div><div class=\"game-grid\">");
+    for g in games {
+        h.push_str(&game_card(g));
+    }
+    h.push_str("</div><div class=\"center-action\"><a class=\"btn btn-ghost\" href=\"/games\">Buka Game List Lengkap →</a></div></div></section>");
+    h.push_str("<section class=\"section section-soft\"><div class=\"container\"><div class=\"section-head\"><div><span class=\"eyebrow\">KENAPA RUTZ GAME</span><h2>Top up tanpa drama.</h2></div></div><div class=\"feature-grid\"><div class=\"feature-card\"><span class=\"feature-icon\">⚡</span><h3>Proses Cepat</h3><p>Pesanan diproses otomatis setelah pembayaran terverifikasi. Sebagian besar selesai di bawah 10 menit.</p></div><div class=\"feature-card\"><span class=\"feature-icon\">◈</span><h3>Pembayaran Lengkap</h3><p>QRIS, virtual account bank Indonesia, dan transfer bank internasional. Semua tercatat di invoice.</p></div><div class=\"feature-card\"><span class=\"feature-icon\">✧</span><h3>Aman Tanpa Password</h3><p>Cukup User ID / UID / username. Kami tidak pernah meminta password atau kode OTP akun game.</p></div><div class=\"feature-card\"><span class=\"feature-icon\">☏</span><h3>CS Responsif</h3><p>Tim CS membantu dari pemilihan paket sampai pesanan masuk, setiap hari 09.00–23.00 WIB.</p></div></div></div></section>");
+    h.push_str("<section class=\"section\" id=\"cara-order\"><div class=\"container\"><div class=\"section-head\"><div><span class=\"eyebrow\">CARA ORDER</span><h2>Empat langkah, selesai.</h2></div><p>Semua pesanan mendapat nomor invoice otomatis yang bisa dicek kapan saja di halaman Cek Order.</p></div>");
+    h.push_str(&steps_order_html());
+    h.push_str("</div></section>");
+    h.push_str("<section class=\"section section-soft\"><div class=\"container\"><div class=\"section-head\"><div><span class=\"eyebrow\">METODE PEMBAYARAN</span><h2>QRIS, bank lokal, bank internasional.</h2></div><p>Pilih metode yang paling nyaman di halaman order. Nomor VA / referensi dibuat otomatis untuk setiap invoice.</p></div>");
+    h.push_str(&payment_badges(payments));
+    h.push_str("<div class=\"center-action\"><a class=\"btn btn-ghost\" href=\"/panduan#pembayaran\">Lihat Detail Pembayaran →</a></div></div></section>");
+    h.push_str("<section class=\"section\"><div class=\"container\"><div class=\"section-head\"><div><span class=\"eyebrow\">ARTIKEL TERBARU</span><h2>Info game &amp; tutorial.</h2></div><a class=\"text-link\" href=\"/news\">Semua News →</a></div><div class=\"article-grid\">");
+    let mut count: usize = 0;
+    for a in articles {
+        if count < 3 {
+            h.push_str(&article_card(a));
+            count += 1;
+        }
+    }
+    h.push_str("</div></div></section>");
+    h.push_str(&cta_banner());
+    h.push_str(&page_end());
+    h
+}
+
+// ---------------------------------------------------------------------------
+// Halaman: Game List
+// ---------------------------------------------------------------------------
+
+fn render_games(games: &Vec<Game>, payments: &Vec<Payment>, query: &str) -> String {
+    let mut h = page_start("Game List", "Daftar game yang bisa di-top up di Rutz Game lengkap dengan produk, paket, dan harga mulai.", "games");
+    h.push_str("<section class=\"page-hero\"><div class=\"container\"><span class=\"eyebrow\">GAME LIST</span><h1>Semua game, satu tempat.</h1><p>Cari game favoritmu, buka channel game, lalu pilih paket yang pas. Harga dalam Rupiah dan bisa dibayar dengan QRIS, bank lokal, atau bank internasional.</p></div></section>");
+    if query_get(query, "error") == "invalid" {
+        h.push_str("<section class=\"section section-tight\"><div class=\"container\"><div class=\"alert alert-error\"><strong>Game tidak ditemukan.</strong> Pilih game dari daftar di bawah, lalu buka channel game-nya untuk membuat order.</div></div></section>");
+    }
+    h.push_str("<section class=\"section section-tight\"><div class=\"container\"><div class=\"filter-bar\"><div class=\"search-box\"><span>⌕</span><input id=\"gameSearch\" type=\"search\" placeholder=\"Cari game, publisher, atau genre…\" aria-label=\"Cari game\"></div><div class=\"filter-tabs\" id=\"filterTabs\"><button type=\"button\" class=\"filter-tab active\" data-filter=\"Semua\">Semua</button><button type=\"button\" class=\"filter-tab\" data-filter=\"MOBA\">MOBA</button><button type=\"button\" class=\"filter-tab\" data-filter=\"Battle Royale\">Battle Royale</button><button type=\"button\" class=\"filter-tab\" data-filter=\"RPG\">RPG</button><button type=\"button\" class=\"filter-tab\" data-filter=\"FPS\">FPS</button><button type=\"button\" class=\"filter-tab\" data-filter=\"Sandbox\">Sandbox</button><button type=\"button\" class=\"filter-tab\" data-filter=\"Wallet\">Wallet</button></div></div><div class=\"game-grid\" id=\"gameGrid\">");
+    for g in games {
+        h.push_str("<div class=\"game-cell\" data-name=\"");
+        h.push_str(&esc(&g.name.to_lowercase()));
+        h.push_str("\" data-publisher=\"");
+        h.push_str(&esc(&g.publisher.to_lowercase()));
+        h.push_str("\" data-genre=\"");
+        h.push_str(&esc(&g.genre.to_lowercase()));
+        h.push_str("\" data-cat=\"");
+        h.push_str(&esc(&g.category));
+        h.push_str("\">");
+        h.push_str(&game_card(g));
+        h.push_str("</div>");
+    }
+    h.push_str("</div><div class=\"no-result\" id=\"noResult\" hidden><strong>Game tidak ditemukan.</strong><p>Coba kata kunci lain atau ganti kategori.</p></div></div></section>");
+    h.push_str("<section class=\"section section-soft\"><div class=\"container\"><div class=\"section-head\"><div><span class=\"eyebrow\">PEMBAYARAN</span><h2>Bayar pakai apa saja.</h2></div></div>");
+    h.push_str(&payment_badges(payments));
+    h.push_str("</div></section>");
+    h.push_str(&cta_banner());
+    h.push_str(&page_end());
+    h
+}
+
+// ---------------------------------------------------------------------------
+// Halaman: Komunitas
+// ---------------------------------------------------------------------------
+
+fn render_community(store: &Store, games: &Vec<Game>, payments: &Vec<Payment>, query: &str) -> String {
+    let mut h = page_start("Komunitas", "Komunitas gamers Rutz Game. Cerita, tips, dan pengalaman top up dari pembeli dan pemain.", "komunitas");
+    h.push_str("<section class=\"page-hero\"><div class=\"container\"><span class=\"eyebrow\">KOMUNITAS</span><h1>Cerita dari komunitas.</h1><p>Pengalaman nyata pembeli dan pemain Rutz Game — dari top up kilat sampai turnamen bareng.</p></div></section>");
+    if query_get(query, "sent") == "1" {
+        h.push_str("<section class=\"section section-tight\"><div class=\"container\"><div class=\"alert alert-success\"><strong>Pesan terkirim!</strong> Terima kasih sudah berbagi cerita dengan komunitas.</div></div></section>");
+    }
+    if query_get(query, "error") == "invalid" {
+        h.push_str("<section class=\"section section-tight\"><div class=\"container\"><div class=\"alert alert-error\"><strong>Pesan belum terkirim.</strong> Lengkapi nama, game, dan pesan terlebih dahulu.</div></div></section>");
+    }
+    h.push_str("<section class=\"section section-tight\"><div class=\"container community-layout\"><div class=\"community-list\">");
+    if store.messages.is_empty() {
+        h.push_str("<div class=\"empty-card\"><div class=\"empty-icon\">☄</div><h2>Belum ada cerita.</h2><p>Jadilah yang pertama berbagi pengalaman top up di komunitas.</p></div>");
+    }
+    for m in &store.messages {
+        h.push_str("<article class=\"message-card\"><div class=\"message-head\"><span class=\"message-avatar\">");
+        h.push_str(&message_initial(&m.name));
+        h.push_str("</span><div><strong>");
+        h.push_str(&esc(&m.name));
+        h.push_str("</strong><small>");
+        h.push_str(&esc(&m.game));
+        h.push_str("</small></div></div><p>");
+        h.push_str(&esc(&m.message));
+        h.push_str("</p></article>");
+    }
+    h.push_str("</div><aside class=\"community-side\"><div class=\"community-form-card\"><h2>Bagikan ceritamu</h2><p>Tulis pengalaman top up, tips game, atau ajakan mabar. Pesan langsung tampil di daftar komunitas.</p><form method=\"POST\" action=\"/community\" class=\"community-form\"><div class=\"form-field\"><label for=\"commName\">Nama <span class=\"req\">*</span></label><input id=\"commName\" name=\"name\" type=\"text\" maxlength=\"60\" required placeholder=\"contoh: Raka\"></div><div class=\"form-field\"><label for=\"commGame\">Game <span class=\"req\">*</span></label><input id=\"commGame\" name=\"game\" type=\"text\" maxlength=\"60\" required placeholder=\"contoh: Mobile Legends\"></div><div class=\"form-field\"><label for=\"commMessage\">Pesan <span class=\"req\">*</span></label><textarea id=\"commMessage\" name=\"message\" rows=\"4\" maxlength=\"400\" required placeholder=\"Tulis cerita atau tips kamu…\"></textarea></div><button class=\"btn btn-primary btn-block\" type=\"submit\">Kirim ke Komunitas</button></form></div>");
+    h.push_str("<div class=\"side-help\"><h4>Aturan singkat</h4><p>Jaga bahasa, jangan bagikan data pribadi, dan jangan kirim password atau OTP akun game.</p><a class=\"btn btn-ghost btn-sm btn-block\" href=\"/panduan\">Baca Panduan</a></div></aside></div></section>");
+    h.push_str(&cta_banner());
+    h.push_str(&page_end());
+    h
+}
+
+fn message_initial(name: &str) -> String {
+    let mut out = String::new();
+    for ch in name.chars() {
+        if !ch.is_whitespace() {
+            out.push(ch);
+            break;
+        }
+    }
+    if out.is_empty() {
+        return String::from("?");
+    }
+    esc(&out.to_uppercase())
+}
+
+fn order_error_text(code: &str) -> String {
+    if code == "invalid" {
+        String::from("Data order belum lengkap atau paket/payment tidak valid. Silakan cek kembali pilihanmu.")
+    } else {
+        String::new()
+    }
+}
+
+fn account_labels(game: &Game) -> (String, String, String, String, String) {
+    if game.slug == "mobile-legends" {
+        (String::from("User ID"), String::from("contoh: 123456789"), String::from("Zone ID"), String::from("contoh: 1234"), String::from("required"))
+    } else if game.slug == "genshin-impact" {
+        (String::from("UID"), String::from("contoh: 812345678"), String::from("Server"), String::from("Asia / Europe / America / TW, HK, MO"), String::from("required"))
+    } else if game.slug == "honkai-star-rail" {
+        (String::from("UID"), String::from("contoh: 812345678"), String::from("Server"), String::from("Asia / Europe / America / TW, HK, MO"), String::from("required"))
+    } else if game.slug == "valorant" {
+        (String::from("Riot ID"), String::from("contoh: Rutz"),
+         String::from("Tagline"), String::from("contoh: ID01"), String::from(""))
+    } else if game.slug == "free-fire" {
+        (String::from("User ID Free Fire"), String::from("contoh: 1234567890"), String::from("Server (opsional)"), String::from("contoh: Asia"), String::from(""))
+    } else if game.slug == "pubg-mobile" {
+        (String::from("Character ID"), String::from("contoh: 5123456789"), String::from("Server (opsional)"), String::from("contoh: Asia"), String::from(""))
+    } else if game.slug == "roblox" {
+        (String::from("Username Roblox"), String::from("contoh: rutzplayer"), String::from("Region (opsional)"), String::from("contoh: Indonesia"), String::from(""))
+    } else {
+        (String::from("Email / ID Akun"), String::from("contoh: nama@email.com"), String::from("Region (opsional)"), String::from("contoh: Indonesia"), String::from(""))
+    }
+}
+
+fn payment_option_group(payments: &Vec<Payment>, kind: &str, title: &str, subtitle: &str) -> String {
+    let mut h = String::from("<div class=\"pay-option-group\"><div class=\"pay-option-head\"><strong>");
+    h.push_str(title);
+    h.push_str("</strong><small>");
+    h.push_str(subtitle);
+    h.push_str("</small></div><div class=\"pay-option-grid\">");
+    for p in payments {
+        if p.kind != kind {
+            continue;
+        }
+        let checked = if p.code == "qris" { " checked" } else { "" };
+        h.push_str("<label class=\"pay-option\"><input type=\"radio\" name=\"payment\" value=\"");
+        h.push_str(&p.code);
+        h.push_str("\" data-fee=\"");
+        h.push_str(&p.fee.to_string());
+        h.push_str("\" data-name=\"");
+        h.push_str(&esc(&p.name));
+        h.push_str("\" required");
+        h.push_str(checked);
+        h.push_str("><i class=\"pay-logo\" style=\"background:");
+        h.push_str(&p.color);
+        h.push_str("\">");
+        h.push_str(&esc(&p.abbr));
+        h.push_str("</i><span class=\"pay-option-copy\"><strong>");
+        h.push_str(&esc(&p.name));
+        h.push_str("</strong><small>");
+        if p.fee > 0 {
+            h.push_str(&format!("Biaya admin {}", format_rp(p.fee)));
+        } else {
+            h.push_str("Tanpa biaya admin");
+        }
+        h.push_str("</small></span></label>");
+    }
+    h.push_str("</div></div>");
+    h
+}
+
+fn render_game(game: &Game, games: &Vec<Game>, payments: &Vec<Payment>, error_code: &str) -> String {
+    let desc = format!("Top up {} di Rutz Game. Pilih paket, masukkan ID, bayar QRIS atau bank. Harga mulai {}.", game.name, format_rp(game.start_price));
+    let mut h = page_start(&format!("Top Up {}", game.name), &desc, "games");
+    h.push_str("<div class=\"container breadcrumb\"><a href=\"/\">Beranda</a><span>/</span><a href=\"/games\">Game List</a><span>/</span><strong>");
+    h.push_str(&esc(&game.name));
+    h.push_str("</strong></div>");
+    h.push_str("<section class=\"game-banner has-photo art-");
+    h.push_str(&game.slug);
+    h.push_str(" ");
+    h.push_str(&theme_class(&game.theme));
+    h.push_str("\"><img class=\"game-banner-photo\" src=\"/assets/games/");
+    h.push_str(&game.slug);
+    h.push_str("-banner.jpg\" alt=\"\" decoding=\"async\"><div class=\"container game-banner-grid\"><div class=\"game-banner-copy\"><div class=\"game-banner-tags\"><span class=\"tag\">");
+    h.push_str(&esc(&game.category));
+    h.push_str("</span>");
+    h.push_str(&badge_html(&game.tag));
+    h.push_str("<span class=\"rating-chip\">★ ");
+    h.push_str(&rating_text(game.rating_x10));
+    h.push_str("</span><span class=\"sold-chip\">");
+    h.push_str(&game.sold.to_string());
+    h.push_str(" terjual</span></div><h1>");
+    h.push_str(&esc(&game.name));
+    h.push_str("</h1><p>");
+    h.push_str(&esc(&game.description));
+    h.push_str("</p><div class=\"game-banner-meta\"><span>Publisher: <strong>");
+    h.push_str(&esc(&game.publisher));
+    h.push_str("</strong></span><span>Kategori: <strong>");
+    h.push_str(&esc(&game.genre));
+    h.push_str("</strong></span><span>Mulai: <strong>");
+    h.push_str(&format_rp(game.start_price));
+    h.push_str("</strong></span></div><div class=\"hero-trust\"><span>✓ Tanpa password akun</span><span>✓ Proses otomatis</span><span>✓ Invoice tersimpan</span></div></div><div class=\"game-banner-art\"><span class=\"game-banner-glow\"></span><span class=\"game-banner-mark has-logo ");
+    h.push_str(&game_logo_variant(&game.slug));
+    h.push_str("\"><img src=\"/assets/games/");
+    h.push_str(&game.slug);
+    h.push_str("-logo.png\" alt=\"");
+    h.push_str(&esc(&game.name));
+    h.push_str(" logo\" width=\"304\" height=\"304\" decoding=\"async\"></span><span class=\"game-banner-label\">");
+    h.push_str(&esc(&game.publisher));
+    h.push_str("</span></div></div></section>");
+
+    h.push_str("<section class=\"section section-tight\"><div class=\"container order-layout\"><div class=\"order-main\">");
+    h.push_str("<form id=\"orderForm\" class=\"order-panel\" method=\"POST\" action=\"/order\">");
+    h.push_str("<input type=\"hidden\" name=\"game\" value=\"");
+    h.push_str(&esc(&game.slug));
+    h.push_str("\">");
+    let error_text = order_error_text(error_code);
+    if !error_text.is_empty() {
+        h.push_str("<div class=\"alert alert-error\"><strong>Order belum bisa diproses.</strong> ");
+        h.push_str(&esc(&error_text));
+        h.push_str("</div>");
+    }
+    h.push_str("<div class=\"panel-step\"><div class=\"step-title\"><span class=\"step-badge\">1</span><div><h2>Pilih Produk &amp; Paket</h2><p>Pilih salah satu paket dari produk ");
+    h.push_str(&esc(&game.name));
+    h.push_str(".</p></div></div>");
+    for product in &game.products {
+        h.push_str("<div class=\"product-block\"><div class=\"product-head\"><div><h3>");
+        h.push_str(&esc(&product.name));
+        h.push_str("</h3><p>");
+        h.push_str(&esc(&product.subtitle));
+        h.push_str("</p></div>");
+        if !product.badge.is_empty() {
+            h.push_str("<span class=\"mini-badge\">");
+            h.push_str(&esc(&product.badge));
+            h.push_str("</span>");
+        }
+        h.push_str("</div><div class=\"pack-grid\">");
+        for pack in &product.packages {
+            h.push_str("<label class=\"pack-card\"><input type=\"radio\" name=\"package\" value=\"");
+            h.push_str(&esc(&pack.code));
+            h.push_str("\" data-price=\"");
+            h.push_str(&pack.price.to_string());
+            h.push_str("\" data-name=\"");
+            h.push_str(&esc(&format!("{} — {}", product.name, pack.name)));
+            h.push_str("\" required><span class=\"pack-radio\"></span><span class=\"pack-content\"><strong>");
+            h.push_str(&esc(&pack.name));
+            h.push_str("</strong>");
+            if !pack.bonus.is_empty() {
+                h.push_str("<span class=\"pack-bonus\">");
+                h.push_str(&esc(&pack.bonus));
+                h.push_str("</span>");
+            }
+            h.push_str("<span class=\"pack-price\">");
+            h.push_str(&format_rp(pack.price));
+            h.push_str("</span>");
+            if pack.old_price > 0 {
+                h.push_str("<span class=\"pack-old\"><s>");
+                h.push_str(&format_rp(pack.old_price));
+                h.push_str("</s><em>-");
+                h.push_str(&discount_percent(pack.price, pack.old_price).to_string());
+                h.push_str("%</em></span>");
+            }
+            h.push_str("</span></label>");
+        }
+        h.push_str("</div></div>");
+    }
+    h.push_str("</div>");
+
+    let labels = account_labels(game);
+    h.push_str("<div class=\"panel-step\"><div class=\"step-title\"><span class=\"step-badge\">2</span><div><h2>Masukkan Data Akun</h2><p>Kami hanya membutuhkan data di bawah ini. Tidak perlu password atau OTP akun game.</p></div></div><div class=\"form-grid\"><div class=\"form-field\"><label for=\"userId\">");
+    h.push_str(&labels.0);
+    h.push_str(" <span class=\"req\">*</span></label><input id=\"userId\" name=\"user_id\" type=\"text\" placeholder=\"");
+    h.push_str(&labels.1);
+    h.push_str("\" maxlength=\"80\" required autocomplete=\"off\"></div><div class=\"form-field\"><label for=\"zoneId\">");
+    h.push_str(&labels.2);
+    h.push_str("</label><input id=\"zoneId\" name=\"zone_id\" type=\"text\" placeholder=\"");
+    h.push_str(&labels.3);
+    h.push_str("\" maxlength=\"80\" ");
+    h.push_str(&labels.4);
+    h.push_str(" autocomplete=\"off\"></div><div class=\"form-field form-field-wide\"><label for=\"contact\">Kontak Pembeli (WhatsApp / Email) <span class=\"req\">*</span></label><input id=\"contact\" name=\"contact\" type=\"text\" placeholder=\"contoh: 08123456789 atau nama@email.com\" maxlength=\"120\" required autocomplete=\"off\"><small>Dipakai untuk konfirmasi pesanan dan pencocokan pembayaran.</small></div></div><div class=\"note-box\"><strong>Perhatian:</strong> pastikan User ID / UID / username sudah benar. Kesalahan data akun dari pembeli bukan tanggung jawab Rutz Game.</div></div>");
+
+    h.push_str("<div class=\"panel-step\"><div class=\"step-title\"><span class=\"step-badge\">3</span><div><h2>Pilih Metode Pembayaran</h2><p>QRIS untuk semua bank &amp; e-wallet Indonesia, bank lokal lewat virtual account, atau bank internasional.</p></div></div>");
+    h.push_str(&payment_option_group(payments, "qris", "QRIS", "Satu kode, semua bank & e-wallet"));
+    h.push_str(&payment_option_group(payments, "domestic", "Bank Indonesia", "Virtual Account · verifikasi otomatis"));
+    h.push_str(&payment_option_group(payments, "international", "Bank Internasional", "Transfer luar negeri · verifikasi 1×24 jam"));
+    h.push_str("</div>");
+
+    h.push_str("<div class=\"order-submit-row\"><button class=\"btn btn-primary btn-lg btn-block\" type=\"submit\" id=\"submitOrder\">Lanjutkan ke Invoice →</button><p class=\"submit-note\">Dengan melanjutkan, kamu menyetujui syarat &amp; ketentuan layanan Rutz Game. Pesanan belum dibayar sampai kamu menyelesaikan pembayaran di halaman invoice.</p></div></form></div>");
+
+    h.push_str("<aside class=\"order-side\"><div class=\"summary-card\"><div class=\"summary-head\"><h3>Ringkasan Pesanan</h3><span>");
+    h.push_str(&esc(&game.name));
+    h.push_str("</span></div><div class=\"summary-game\"><span class=\"summary-mark ");
+    h.push_str(&theme_class(&game.theme));
+    h.push_str("\">");
+    h.push_str(&esc(&game.mark));
+    h.push_str("</span><div><strong>");
+    h.push_str(&esc(&game.name));
+    h.push_str("</strong><small>Top up instan</small></div></div><div class=\"summary-row\"><span>Paket</span><strong id=\"sumPackage\">Belum dipilih</strong></div><div class=\"summary-row\"><span>Harga paket</span><strong id=\"sumSubtotal\">Rp0</strong></div><div class=\"summary-row\"><span>Biaya admin</span><strong id=\"sumFee\">Rp0</strong></div><div class=\"summary-row\"><span>Pembayaran</span><strong id=\"sumPayment\">QRIS</strong></div><div class=\"summary-total\"><span>Total</span><strong id=\"sumTotal\">Rp0</strong></div><div class=\"summary-aside-note\"><span>ⓘ</span><p>Total di halaman ini sudah termasuk biaya admin. Simpan nomor invoice setelah order dibuat.</p></div></div>");
+    h.push_str("<div class=\"side-help\"><h4>Butuh bantuan?</h4><p>CS Rutz Game online 09.00–23.00 WIB. Hubungi WhatsApp resmi kami jika paket belum masuk.</p><a class=\"btn btn-ghost btn-sm btn-block\" href=\"/panduan\">Baca Panduan Order</a></div></aside></div></section>");
+
+    h.push_str("<section class=\"section section-soft\"><div class=\"container\"><div class=\"section-head\"><div><span class=\"eyebrow\">CARA TOP UP ");
+    h.push_str(&esc(&game.name.to_uppercase()));
+    h.push_str("</span><h2>Panduan singkat.</h2></div></div><div class=\"steps-grid cols-3\"><div class=\"step-card\"><span class=\"step-num\">01</span><h3>Pilih Paket</h3><p>Pilih produk dan nominal di formulir order, lalu lihat ringkasan total di samping.</p></div><div class=\"step-card\"><span class=\"step-num\">02</span><h3>Isi Data Akun</h3><p>Masukkan ");
+    h.push_str(&esc(&labels.0));
+    h.push_str(" yang benar. Cek ulang sebelum lanjut.</p></div><div class=\"step-card\"><span class=\"step-num\">03</span><h3>Bayar Invoice</h3><p>Selesaikan pembayaran QRIS / VA / transfer sesuai metode yang dipilih, lalu simpan invoice.</p></div></div></div></section>");
+
+    h.push_str("<section class=\"section\"><div class=\"container\"><div class=\"section-head\"><div><span class=\"eyebrow\">GAME LAINNYA</span><h2>Lanjut isi game lain?</h2></div></div><div class=\"game-grid\">");
+    let mut others: usize = 0;
+    for g in games {
+        if g.slug != game.slug && others < 4 {
+            h.push_str(&game_card(g));
+            others += 1;
+        }
+    }
+    h.push_str("</div></div></section>");
+    h.push_str(&page_end());
+    h
+}
+
+// ---------------------------------------------------------------------------
+// ID order, referensi pembayaran, dan handler POST
+// ---------------------------------------------------------------------------
+
+fn pad_num(n: u64, width: usize) -> String {
+    let raw = n.to_string();
+    let mut out = String::new();
+    let mut i = raw.len();
+    while i < width {
+        out.push('0');
+        i += 1;
+    }
+    out.push_str(&raw);
+    out
+}
+
+fn clip_text(input: &str, max: usize) -> String {
+    let mut out = String::new();
+    let mut count: usize = 0;
+    for ch in input.chars() {
+        if count >= max {
+            break;
+        }
+        out.push(ch);
+        count += 1;
+    }
+    out
+}
+
+fn order_id(seq: u64) -> String {
+    let suffix = (seq * 37 + 11) % 1000;
+    format!("RG-{}-{}", pad_num(seq, 5), pad_num(suffix, 3))
+}
+
+fn bank_prefix(code: &str) -> String {
+    if code == "bca" {
+        s("014")
+    } else if code == "mandiri" {
+        s("008")
+    } else if code == "bni" {
+        s("009")
+    } else if code == "bri" {
+        s("002")
+    } else if code == "bsi" {
+        s("451")
+    } else if code == "permata" {
+        s("013")
+    } else if code == "cimb" {
+        s("022")
+    } else if code == "danamon" {
+        s("011")
+    } else {
+        s("880")
+    }
+}
+
+fn payment_reference(pay: &Payment, seq: u64) -> String {
+    if pay.kind == "qris" {
+        return format!("QRIS-{}", order_id(seq));
+    }
+    if pay.kind == "domestic" {
+        let base: u64 = 8000000000;
+        return format!("{}{}", bank_prefix(&pay.code), pad_num(base + seq, 10));
+    }
+    format!("INT-{}-{}", pay.code.to_uppercase(), pad_num(seq, 5))
+}
+
+fn handle_order(stream: &mut std::net::TcpStream, req: &Request, games: &Vec<Game>, payments: &Vec<Payment>, store: &mut Store) {
+    let form = parse_form(&req.body);
+    let slug = form_get(&form, "game");
+    let pack_code = form_get(&form, "package");
+    let user_id = form_get(&form, "user_id");
+    let zone_id = form_get(&form, "zone_id");
+    let contact = form_get(&form, "contact");
+    let pay_code = form_get(&form, "payment");
+
+    let game_idx = match find_game_index(games, &slug) {
+        Some(i) => i,
+        None => {
+            send_redirect(stream, "/games?error=invalid");
+            return;
+        }
+    };
+    let back = format!("/game/{}?error=invalid", slug);
+    let labels = account_labels(&games[game_idx]);
+    let zone_required = labels.4 == "required";
+    if user_id.is_empty() || contact.is_empty() || (zone_required && zone_id.is_empty()) {
+        send_redirect(stream, &back);
+        return;
+    }
+    let price = match find_package(&games[game_idx], &pack_code) {
+        Some(pack) => pack.price,
+        None => {
+            send_redirect(stream, &back);
+            return;
+        }
+    };
+    let pay_idx = match find_payment_index(payments, &pay_code) {
+        Some(i) => i,
+        None => {
+            send_redirect(stream, &back);
+            return;
+        }
+    };
+    let fee = payments[pay_idx].fee;
+    store.next_seq += 1;
+    let seq = store.next_seq;
+    let id = order_id(seq);
+    let subtotal = price;
+    let total = subtotal + fee;
+    let reference = payment_reference(&payments[pay_idx], seq);
+    let order = Order {
+        id: id.clone(),
+        game: slug.clone(),
+        package_code: pack_code.clone(),
+        user_id: clip_text(&user_id, 80),
+        zone_id: clip_text(&zone_id, 80),
+        contact: clip_text(&contact, 120),
+        payment: pay_code.clone(),
+        subtotal: subtotal,
+        fee: fee,
+        total: total,
+        status: s("Menunggu Pembayaran"),
+        va_number: reference,
+    };
+    store.orders.push(order);
+    save_orders(&store.orders);
+    send_redirect(stream, &format!("/invoice/{}?created=1", id));
+}
+
+fn handle_community(stream: &mut std::net::TcpStream, req: &Request, store: &mut Store) {
+    let form = parse_form(&req.body);
+    let name = form_get(&form, "name");
+    let game = form_get(&form, "game");
+    let message = form_get(&form, "message");
+    if name.is_empty() || game.is_empty() || message.is_empty() {
+        send_redirect(stream, "/komunitas?error=invalid");
+        return;
+    }
+    store.messages.push(CommunityMessage {
+        name: clip_text(&name, 60),
+        game: clip_text(&game, 60),
+        message: clip_text(&message, 400),
+    });
+    save_messages(&store.messages);
+    send_redirect(stream, "/komunitas?sent=1");
+}
+
+fn handle_confirm(stream: &mut std::net::TcpStream, path: &str, store: &mut Store) {
+    let rest = &path[9..];
+    if rest.len() <= 8 {
+        send_redirect(stream, "/lacak?error=notfound");
+        return;
+    }
+    let id = &rest[..rest.len() - 8];
+    match find_order_index(&store.orders, id) {
+        Some(idx) => {
+            let mut newly_confirmed = false;
+            if store.orders[idx].status == "Menunggu Pembayaran" {
+                store.orders[idx].status = s("Menunggu Verifikasi");
+                save_orders(&store.orders);
+                newly_confirmed = true;
+            }
+            if newly_confirmed {
+                send_redirect(stream, &format!("/invoice/{}?paid=1", id));
+            } else {
+                send_redirect(stream, &format!("/invoice/{}?paid=already", id));
+            }
+        }
+        None => {
+            send_redirect(stream, "/lacak?error=notfound");
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Halaman: News & artikel
+// ---------------------------------------------------------------------------
+
+fn render_news(articles: &Vec<Article>, payments: &Vec<Payment>) -> String {
+    let mut h = page_start("News", "Berita, info maintenance, tips top up, dan pengumuman terbaru dari Rutz Game.", "news");
+    h.push_str("<section class=\"page-hero\"><div class=\"container\"><span class=\"eyebrow\">NEWS</span><h1>Info game &amp; tutorial top up.</h1><p>Pengumuman, jadwal maintenance, tips menghemat Diamond, dan cerita komunitas Rutz Game — semuanya ada di sini.</p></div></section>");
+    h.push_str("<section class=\"section section-tight\"><div class=\"container\"><div class=\"article-grid\">");
+    for a in articles {
+        h.push_str(&article_card(a));
+    }
+    h.push_str("</div></div></section>");
+    h.push_str("<section class=\"section section-soft\"><div class=\"container\"><div class=\"section-head\"><div><span class=\"eyebrow\">PEMBAYARAN</span><h2>Bayar pakai apa saja.</h2></div></div>");
+    h.push_str(&payment_badges(payments));
+    h.push_str("</div></section>");
+    h.push_str(&cta_banner());
+    h.push_str(&page_end());
+    h
+}
+
+fn render_article(article: &Article, articles: &Vec<Article>, payments: &Vec<Payment>) -> String {
+    let desc = format!("{} — {}", article.title, article.excerpt);
+    let mut h = page_start(&article.title, &desc, "news");
+    h.push_str("<div class=\"container breadcrumb\"><a href=\"/\">Beranda</a><span>/</span><a href=\"/news\">News</a><span>/</span><strong>");
+    h.push_str(&esc(&article.category));
+    h.push_str("</strong></div>");
+    h.push_str("<section class=\"section section-tight\"><div class=\"container article-layout\"><article class=\"article-body\"><div class=\"article-meta\"><span class=\"article-cat\">");
+    h.push_str(&esc(&article.category));
+    h.push_str("</span><span>");
+    h.push_str(&esc(&article.date));
+    h.push_str("</span><span>· ");
+    h.push_str(&esc(&article.author));
+    h.push_str("</span><span>· ");
+    h.push_str(&esc(&article.read_time));
+    h.push_str(" baca</span></div><h1>");
+    h.push_str(&esc(&article.title));
+    h.push_str("</h1><p class=\"article-lead\">");
+    h.push_str(&esc(&article.excerpt));
+    h.push_str("</p>");
+    for p in &article.paragraphs {
+        h.push_str("<p>");
+        h.push_str(&esc(p));
+        h.push_str("</p>");
+    }
+    h.push_str("<div class=\"article-cta\"><a class=\"btn btn-primary\" href=\"/games\">Top Up Sekarang →</a><a class=\"btn btn-ghost\" href=\"/news\">Semua News</a></div></article>");
+    h.push_str("<aside class=\"article-side\"><div class=\"side-help\"><h4>Langsung top up?</h4><p>Pilih game, isi ID, lalu bayar via QRIS atau bank. Tanpa password akun game.</p><a class=\"btn btn-primary btn-sm btn-block\" href=\"/games\">Buka Game List</a></div>");
+    h.push_str("<div class=\"side-help\"><h4>Cek invoice</h4><p>Sudah bayar? Lihat status pesananmu dengan nomor invoice.</p><a class=\"btn btn-ghost btn-sm btn-block\" href=\"/lacak\">Lacak Order</a></div>");
+    h.push_str("<div class=\"side-help\"><h4>Artikel lain</h4>");
+    let mut count: usize = 0;
+    for other in articles {
+        if other.slug != article.slug && count < 3 {
+            h.push_str("<a class=\"side-article\" href=\"/news/");
+            h.push_str(&esc(&other.slug));
+            h.push_str("\"><strong>");
+            h.push_str(&esc(&other.title));
+            h.push_str("</strong><small>");
+            h.push_str(&esc(&other.category));
+            h.push_str(" · ");
+            h.push_str(&esc(&other.date));
+            h.push_str("</small></a>");
+            count += 1;
+        }
+    }
+    h.push_str("</div></aside></div></section>");
+    h.push_str("<section class=\"section section-soft\"><div class=\"container\"><div class=\"section-head\"><div><span class=\"eyebrow\">PEMBAYARAN</span><h2>Bayar pakai apa saja.</h2></div></div>");
+    h.push_str(&payment_badges(payments));
+    h.push_str("</div></section>");
+    h.push_str(&cta_banner());
+    h.push_str(&page_end());
+    h
+}
+
+// ---------------------------------------------------------------------------
+// Halaman: Informasi & Panduan Order
+// ---------------------------------------------------------------------------
+
+fn render_guide(articles: &Vec<Article>, payments: &Vec<Payment>) -> String {
+    let _ = articles;
+    let mut h = page_start("Informasi & Panduan Order", "Panduan lengkap cara top up di Rutz Game: pilih game, masukkan ID, bayar via QRIS, bank Indonesia, atau bank internasional.", "panduan");
+    h.push_str("<section class=\"page-hero\"><div class=\"container\"><span class=\"eyebrow\">INFORMASI &amp; PANDUAN</span><h1>Panduan order, dari pilih game sampai item masuk.</h1><p>Semua yang perlu kamu tahu sebelum dan sesudah top up di Rutz Game — cara order, metode pembayaran, estimasi proses, dan bantuan CS.</p></div></section>");
+    h.push_str("<section class=\"section section-tight\" id=\"cara-order\"><div class=\"container\"><div class=\"section-head\"><div><span class=\"eyebrow\">CARA ORDER</span><h2>Empat langkah, selesai.</h2></div><p>Berlaku untuk semua game. Tanpa login akun game dan tanpa password.</p></div>");
+    h.push_str(&steps_order_html());
+    h.push_str("</div></section>");
+    h.push_str("<section class=\"section section-tight\"><div class=\"container\"><div class=\"feature-grid\"><div class=\"feature-card\"><span class=\"feature-icon\">⏱</span><h3>Jam Operasional CS</h3><p>Tim CS online setiap hari pukul 09.00–23.00 WIB melalui WhatsApp resmi. Order tetap diproses otomatis 24 jam.</p></div><div class=\"feature-card\"><span class=\"feature-icon\">#</span><h3>Nomor Invoice</h3><p>Setiap pesanan mendapat nomor unik <strong>RG-XXXXX-XXX</strong>. Simpan nomornya untuk melacak status kapan saja.</p></div><div class=\"feature-card\"><span class=\"feature-icon\">✓</span><h3>Status Pesanan</h3><p><strong>Menunggu Pembayaran</strong> → <strong>Menunggu Verifikasi</strong> → pesanan diproses. Cek perkembangannya di halaman Lacak Order.</p></div></div></div></section>");
+    h.push_str(&payment_info_sections(payments));
+    h.push_str("<section class=\"section section-soft\"><div class=\"container\"><div class=\"section-head\"><div><span class=\"eyebrow\">SETELAH BAYAR</span><h2>Belum masuk? Cek dulu.</h2></div></div><div class=\"steps-grid cols-3\"><div class=\"step-card\"><span class=\"step-num\">01</span><h3>Simpan Invoice</h3><p>Salin nomor invoice dari halaman invoice dan simpan baik-baik.</p></div><div class=\"step-card\"><span class=\"step-num\">02</span><h3>Tekan Konfirmasi</h3><p>Di halaman invoice, tekan tombol <em>Saya Sudah Bayar</em> setelah transfer selesai.</p></div><div class=\"step-card\"><span class=\"step-num\">03</span><h3>Hubungi CS</h3><p>Jika item belum masuk dalam 15 menit, hubungi CS dengan nomor invoice dan bukti bayar.</p></div></div></div></section>");
+    h.push_str(&faq_html());
+    h.push_str(&cta_banner());
+    h.push_str(&page_end());
+    h
+}
+
+// ---------------------------------------------------------------------------
+// Halaman: Lacak Order
+// ---------------------------------------------------------------------------
+
+fn render_tracking(payments: &Vec<Payment>, query: &str) -> String {
+    let mut h = page_start("Lacak Order", "Cek status pesanan Rutz Game dengan nomor invoice. Masukkan nomor invoice RG-XXXXX-XXX untuk membuka halaman invoice.", "lacak");
+    h.push_str("<section class=\"page-hero\"><div class=\"container\"><span class=\"eyebrow\">LACAK ORDER</span><h1>Cek status pesananmu.</h1><p>Masukkan nomor invoice yang kamu terima setelah order untuk membuka halaman invoice dan melihat status pembayarannya.</p></div></section>");
+    h.push_str("<section class=\"section section-tight\"><div class=\"container track-layout\"><div class=\"track-main\">");
+    if query_get(query, "error") == "notfound" {
+        h.push_str("<div class=\"alert alert-error\"><strong>Invoice tidak ditemukan.</strong> Periksa kembali penulisan nomor invoice (contoh: RG-00001-048) atau buat pesanan baru.</div>");
+    }
+    h.push_str("<form class=\"order-panel track-form\" method=\"GET\" action=\"/lacak\"><div class=\"step-title\"><span class=\"step-badge\">⌕</span><div><h2>Cari Invoice</h2><p>Nomor invoice tercantum di halaman invoice dan berformat <strong>RG-XXXXX-XXX</strong>.</p></div></div><div class=\"form-field\"><label for=\"trackId\">Nomor Invoice <span class=\"req\">*</span></label><div class=\"track-row\"><input id=\"trackId\" name=\"id\" type=\"text\" placeholder=\"contoh: RG-00001-048\" maxlength=\"40\" required autocomplete=\"off\"><button class=\"btn btn-primary\" type=\"submit\">Cek Invoice</button></div></div><div class=\"summary-aside-note\"><span>ⓘ</span><p>Belum punya invoice? <a href=\"/games\">Pilih game dan buat pesanan</a> terlebih dahulu.</p></div></form></div>");
+    h.push_str("<aside class=\"track-side\"><div class=\"side-help\"><h4>Butuh bantuan?</h4><p>Jika nomor invoice hilang, hubungi CS Rutz Game melalui WhatsApp resmi dengan menyebut nama akun dan paket yang dibeli.</p><a class=\"btn btn-ghost btn-sm btn-block\" href=\"/panduan\">Baca Panduan Order</a></div></aside></div></section>");
+    h.push_str("<section class=\"section section-soft\"><div class=\"container\"><div class=\"section-head\"><div><span class=\"eyebrow\">PEMBAYARAN</span><h2>Metode yang didukung.</h2></div></div>");
+    h.push_str(&payment_badges(payments));
+    h.push_str("</div></section>");
+    h.push_str(&cta_banner());
+    h.push_str(&page_end());
+    h
+}
+
+// ---------------------------------------------------------------------------
+// Halaman: Invoice
+// ---------------------------------------------------------------------------
+
+fn invoice_instruction_html(order: &Order, pay: &Payment) -> String {
+    let mut h = String::from("<div class=\"pay-method-head\"><i class=\"pay-logo pay-logo-lg\" style=\"background:");
+    h.push_str(&pay.color);
+    h.push_str("\">");
+    h.push_str(&esc(&pay.abbr));
+    h.push_str("</i><div><strong>");
+    h.push_str(&esc(&pay.name));
+    h.push_str("</strong><small>");
+    h.push_str(&esc(&pay.country));
+    h.push_str(" · ");
+    h.push_str(&esc(&pay.currency));
+    h.push_str(" · ");
+    h.push_str(&esc(&pay.note));
+    h.push_str("</small></div></div>");
+
+    if pay.kind == "qris" {
+        h.push_str("<div class=\"qris-wrap\"><div class=\"qris-frame\"><img class=\"qris-img\" src=\"/assets/qris.png\" alt=\"Kode QRIS pembayaran Rutz Game\" width=\"240\" height=\"240\"><span class=\"qris-amount\">");
+        h.push_str(&format_rp(order.total));
+        h.push_str("</span></div><div class=\"qris-copy\"><h3>Scan untuk bayar</h3><ol class=\"steps-list\"><li>Buka aplikasi bank atau e-wallet yang mendukung QRIS (GoPay, OVO, DANA, ShopeePay, m-banking, dan lainnya).</li><li>Pilih menu <strong>Scan QR</strong> lalu arahkan kamera ke kode QR di samping.</li><li>Periksa nama merchant <strong>Rutz Game</strong> dan nominal <strong>");
+        h.push_str(&format_rp(order.total));
+        h.push_str("</strong> sebelum menekan Bayar.</li><li>Simpan bukti pembayaran, lalu tekan tombol <strong>Saya Sudah Bayar</strong> di halaman ini.</li></ol><div class=\"ref-box\"><small>Nomor referensi QRIS</small><strong>");
+        h.push_str(&esc(&order.va_number));
+        h.push_str("</strong><button type=\"button\" class=\"btn btn-ghost btn-sm copy-btn\" data-copy-value=\"");
+        h.push_str(&esc(&order.va_number));
+        h.push_str("\">Salin</button></div></div></div>");
+    } else if pay.kind == "domestic" {
+        h.push_str("<div class=\"va-box\"><small>Nomor Virtual Account ");
+        h.push_str(&esc(&pay.name));
+        h.push_str("</small><div class=\"va-row\"><strong class=\"va-number\">");
+        h.push_str(&esc(&order.va_number));
+        h.push_str("</strong><button type=\"button\" class=\"btn btn-ghost btn-sm copy-btn\" data-copy-value=\"");
+        h.push_str(&esc(&order.va_number));
+        h.push_str("\">Salin</button></div><div class=\"va-amount\"><span>Transfer tepat sebesar</span><strong>");
+        h.push_str(&format_rp(order.total));
+        h.push_str("</strong></div></div><ol class=\"steps-list\"><li>Buka aplikasi m-banking atau ATM milikmu, pilih menu <strong>Transfer</strong> lalu <strong>Virtual Account</strong>.</li><li>Masukkan nomor VA <strong>");
+        h.push_str(&esc(&order.va_number));
+        h.push_str("</strong>.</li><li>Periksa nama penerima <strong>Rutz Game</strong> dan nominal <strong>");
+        h.push_str(&format_rp(order.total));
+        h.push_str("</strong>.</li><li>Selesaikan transaksi, lalu tekan tombol <strong>Saya Sudah Bayar</strong> di halaman ini.</li></ol>");
+    } else {
+        h.push_str("<div class=\"va-box va-intl\"><small>Referensi transfer internasional</small><div class=\"va-row\"><strong class=\"va-number\">");
+        h.push_str(&esc(&order.va_number));
+        h.push_str("</strong><button type=\"button\" class=\"btn btn-ghost btn-sm copy-btn\" data-copy-value=\"");
+        h.push_str(&esc(&order.va_number));
+        h.push_str("\">Salin</button></div><div class=\"va-amount\"><span>Nominal dalam Rupiah</span><strong>");
+        h.push_str(&format_rp(order.total));
+        h.push_str("</strong></div></div><ol class=\"steps-list\"><li>Lakukan transfer internasional melalui <strong>");
+        h.push_str(&esc(&pay.name));
+        h.push_str("</strong>. Nomor rekening tujuan dan kode SWIFT dapat diminta ke CS dengan menyebut nomor invoice.</li><li>Cantumkan referensi <strong>");
+        h.push_str(&esc(&order.va_number));
+        h.push_str("</strong> dan nomor invoice <strong>");
+        h.push_str(&esc(&order.id));
+        h.push_str("</strong> pada kolom berita transfer.</li><li>Bank pengirim akan mengonversi nominal Rupiah ke mata uang lokal (");
+        h.push_str(&esc(&pay.currency));
+        h.push_str("). Biaya kurs bukan bagian dari biaya admin Rutz Game.</li><li>Verifikasi transfer internasional membutuhkan 1×24 jam kerja. Setelah itu tekan tombol konfirmasi atau hubungi CS.</li></ol>");
+    }
+    h
+}
+
+fn render_invoice(order: &Order, games: &Vec<Game>, payments: &Vec<Payment>, query: &str) -> String {
+    let pay_i = match find_payment_index(payments, &order.payment) {
+        Some(i) => i,
+        None => 0,
+    };
+    let pay = &payments[pay_i];
+    let mut game_name = order.game.clone();
+    let mut pkg_label = order.package_code.clone();
+    match find_game_index(games, &order.game) {
+        Some(gi) => {
+            game_name = games[gi].name.clone();
+            for product in &games[gi].products {
+                for pack in &product.packages {
+                    if pack.code == order.package_code {
+                        pkg_label = format!("{} — {}", product.name, pack.name);
+                    }
+                }
+            }
+        }
+        None => {}
+    }
+    let pending = order.status == "Menunggu Pembayaran";
+    let title = format!("Invoice {}", order.id);
+    let desc = format!("Invoice {} untuk top up {} di Rutz Game. Total {}.", order.id, game_name, format_rp(order.total));
+    let mut h = page_start(&title, &desc, "lacak");
+    h.push_str("<div class=\"container breadcrumb\"><a href=\"/\">Beranda</a><span>/</span><a href=\"/lacak\">Lacak Order</a><span>/</span><strong>");
+    h.push_str(&esc(&order.id));
+    h.push_str("</strong></div>");
+    h.push_str("<section class=\"section section-tight\"><div class=\"container\">");
+    if pending && query_get(query, "created") == "1" {
+        h.push_str("<div class=\"alert alert-success\"><strong>Pesanan berhasil dibuat!</strong> Nomor invoice <strong>");
+        h.push_str(&esc(&order.id));
+        h.push_str("</strong> sudah tersimpan. Selesaikan pembayaran sesuai instruksi di bawah, lalu tekan tombol konfirmasi.</div>");
+    }
+    if !pending && query_get(query, "paid") == "1" {
+        h.push_str("<div class=\"alert alert-success\"><strong>Konfirmasi terkirim!</strong> Terima kasih. Pesananmu masuk antrean verifikasi — simpan nomor invoice dan cek halaman ini secara berkala.</div>");
+    }
+    h.push_str("<div class=\"invoice-layout\"><div class=\"invoice-main\">");
+    h.push_str("<div class=\"invoice-card\"><div class=\"invoice-head\"><div><span class=\"eyebrow\">INVOICE</span><h1>");
+    h.push_str(&esc(&order.id));
+    h.push_str("</h1><span class=\"status-chip ");
+    if pending {
+        h.push_str("status-pending");
+    } else {
+        h.push_str("status-verified");
+    }
+    h.push_str("\">");
+    h.push_str(&esc(&order.status));
+    h.push_str("</span></div><div class=\"invoice-total\"><small>Total pembayaran</small><strong>");
+    h.push_str(&format_rp(order.total));
+    h.push_str("</strong></div></div><div class=\"invoice-meta\"><span>Game: <strong>");
+    h.push_str(&esc(&game_name));
+    h.push_str("</strong></span><span>Paket: <strong>");
+    h.push_str(&esc(&pkg_label));
+    h.push_str("</strong></span><span>Akun: <strong>");
+    h.push_str(&esc(&order.user_id));
+    h.push_str("</strong></span></div></div>");
+
+    h.push_str("<div class=\"panel-step invoice-pay\"><div class=\"step-title\"><span class=\"step-badge\">Rp</span><div><h2>Instruksi Pembayaran</h2><p>Selesaikan pembayaran dengan ");
+    h.push_str(&esc(&pay.name));
+    h.push_str(" sebesar <strong>");
+    h.push_str(&format_rp(order.total));
+    h.push_str("</strong> agar pesanan langsung diproses.</p></div></div>");
+    h.push_str(&invoice_instruction_html(order, pay));
+    h.push_str("</div>");
+
+    if pending {
+        h.push_str("<div class=\"panel-step\"><div class=\"step-title\"><span class=\"step-badge\">✓</span><div><h2>Sudah Bayar?</h2><p>Tekan tombol di bawah setelah kamu menyelesaikan pembayaran. Tim kami akan memverifikasi dana yang masuk.</p></div></div><form method=\"POST\" action=\"/invoice/");
+        h.push_str(&esc(&order.id));
+        h.push_str("/confirm\" class=\"confirm-form\"><button class=\"btn btn-primary btn-lg btn-block\" type=\"submit\">Saya Sudah Bayar — Kirim Konfirmasi</button><p class=\"submit-note\">Status pesanan berubah menjadi <em>Menunggu Verifikasi</em>. Pesanan diproses setelah dana diterima.</p></form></div>");
+    } else {
+        h.push_str("<div class=\"alert alert-success\"><strong>Terima kasih!</strong> Konfirmasi pembayaran untuk invoice ini sudah diterima dengan status <strong>");
+        h.push_str(&esc(&order.status));
+        h.push_str("</strong>. Kamu tidak perlu mengirim konfirmasi lagi.</div>");
+    }
+    h.push_str("</div>");
+
+    h.push_str("<aside class=\"invoice-side\"><div class=\"summary-card\"><div class=\"summary-head\"><h3>Ringkasan Pesanan</h3><span>");
+    h.push_str(&esc(&order.id));
+    h.push_str("</span></div><div class=\"summary-row\"><span>Game</span><strong>");
+    h.push_str(&esc(&game_name));
+    h.push_str("</strong></div><div class=\"summary-row\"><span>Paket</span><strong>");
+    h.push_str(&esc(&pkg_label));
+    h.push_str("</strong></div><div class=\"summary-row\"><span>Akun</span><strong>");
+    h.push_str(&esc(&order.user_id));
+    h.push_str("</strong></div>");
+    if !order.zone_id.is_empty() {
+        h.push_str("<div class=\"summary-row\"><span>Zone / Server</span><strong>");
+        h.push_str(&esc(&order.zone_id));
+        h.push_str("</strong></div>");
+    }
+    h.push_str("<div class=\"summary-row\"><span>Kontak</span><strong>");
+    h.push_str(&esc(&order.contact));
+    h.push_str("</strong></div><div class=\"summary-row\"><span>Pembayaran</span><strong>");
+    h.push_str(&esc(&pay.name));
+    h.push_str("</strong></div><div class=\"summary-row\"><span>Harga paket</span><strong>");
+    h.push_str(&format_rp(order.subtotal));
+    h.push_str("</strong></div><div class=\"summary-row\"><span>Biaya admin</span><strong>");
+    if order.fee > 0 {
+        h.push_str(&format_rp(order.fee));
+    } else {
+        h.push_str("Gratis");
+    }
+    h.push_str("</strong></div><div class=\"summary-total\"><span>Total</span><strong>");
+    h.push_str(&format_rp(order.total));
+    h.push_str("</strong></div><div class=\"summary-aside-note\"><span>ⓘ</span><p>Simpan nomor invoice ");
+    h.push_str(&esc(&order.id));
+    h.push_str(" baik-baik. Nomor ini dipakai untuk melacak pesanan di halaman Lacak Order.</p></div></div>");
+    h.push_str("<div class=\"side-help\"><h4>Butuh bantuan?</h4><p>CS Rutz Game online 09.00–23.00 WIB. Sertakan nomor invoice saat menghubungi WhatsApp resmi kami.</p><a class=\"btn btn-ghost btn-sm btn-block\" href=\"/panduan\">Baca Panduan Order</a><a class=\"btn btn-ghost btn-sm btn-block\" href=\"/lacak\">Cek Invoice Lain</a></div></aside>");
+    h.push_str("</div></div></section>");
+
+    h.push_str("<section class=\"section section-soft\"><div class=\"container\"><div class=\"section-head\"><div><span class=\"eyebrow\">GAME LAINNYA</span><h2>Lanjut isi game lain?</h2></div><a class=\"text-link\" href=\"/games\">Semua Game →</a></div><div class=\"game-grid\">");
+    let mut others: usize = 0;
+    for g in games {
+        if g.slug != order.game && others < 4 {
+            h.push_str(&game_card(g));
+            others += 1;
+        }
+    }
+    h.push_str("</div></div></section>");
+    h.push_str(&cta_banner());
+    h.push_str(&page_end());
+    h
+}
+
+// ---------------------------------------------------------------------------
+// Dua bahasa: ID (default) dan EN.
+// Terjemahan bekerja per simpul teks (bukan replace global) sehingga tag HTML
+// dan atribut tidak ikut rusak. Teks data pengguna (pesan komunitas, nama
+// akun, nomor invoice) dibiarkan apa adanya.
+// ---------------------------------------------------------------------------
+
+fn build_tr_map() -> HashMap<String, String> {
+    let mut m: HashMap<String, String> = HashMap::new();
+    m.insert(s("Top Up Game Instan — Rutz Game"), s("Instant Game Top-Up — Rutz Game"));
+    m.insert(s("Top up game favoritmu dengan cepat dan aman di Rutz Game. QRIS, virtual account bank lokal, dan transfer bank internasional."), s("Top up your favorite games quickly and safely at Rutz Game. QRIS, local bank virtual accounts, and international bank transfers."));
+    m.insert(s("Daftar game yang bisa di-top up di Rutz Game lengkap dengan produk, paket, dan harga mulai."), s("Games available for top-up at Rutz Game, complete with products, packages, and starting prices."));
+    m.insert(s("Komunitas gamers Rutz Game. Cerita, tips, dan pengalaman top up dari pembeli dan pemain."), s("The Rutz Game gamer community. Stories, tips, and top-up experiences from buyers and players."));
+    m.insert(s("Berita, info maintenance, tips top up, dan pengumuman terbaru dari Rutz Game."), s("News, maintenance schedules, top-up tips, and the latest announcements from Rutz Game."));
+    m.insert(s("Panduan lengkap cara top up di Rutz Game: pilih game, masukkan ID, bayar via QRIS, bank Indonesia, atau bank internasional."), s("The complete guide to topping up at Rutz Game: pick a game, enter your ID, pay via QRIS, Indonesian banks, or international banks."));
+    m.insert(s("Cek status pesanan Rutz Game dengan nomor invoice. Masukkan nomor invoice RG-XXXXX-XXX untuk membuka halaman invoice."), s("Check your Rutz Game order status with your invoice number. Enter the RG-XXXXX-XXX invoice number to open the invoice page."));
+    m.insert(s("Top up Free Fire di Rutz Game. Pilih paket, masukkan ID, bayar QRIS atau bank. Harga mulai Rp1.000."), s("Top up Free Fire at Rutz Game. Choose a package, enter your ID, pay with QRIS or bank. Prices start from Rp1.000."));
+    m.insert(s("Top up Genshin Impact di Rutz Game. Pilih paket, masukkan ID, bayar QRIS atau bank. Harga mulai Rp15.000."), s("Top up Genshin Impact at Rutz Game. Choose a package, enter your ID, pay with QRIS or bank. Prices start from Rp15.000."));
+    m.insert(s("Top up Honkai: Star Rail di Rutz Game. Pilih paket, masukkan ID, bayar QRIS atau bank. Harga mulai Rp15.000."), s("Top up Honkai: Star Rail at Rutz Game. Choose a package, enter your ID, pay with QRIS or bank. Prices start from Rp15.000."));
+    m.insert(s("Top up Mobile Legends: Bang Bang di Rutz Game. Pilih paket, masukkan ID, bayar QRIS atau bank. Harga mulai Rp1.500."), s("Top up Mobile Legends: Bang Bang at Rutz Game. Choose a package, enter your ID, pay with QRIS or bank. Prices start from Rp1.500."));
+    m.insert(s("Top up PUBG Mobile di Rutz Game. Pilih paket, masukkan ID, bayar QRIS atau bank. Harga mulai Rp15.000."), s("Top up PUBG Mobile at Rutz Game. Choose a package, enter your ID, pay with QRIS or bank. Prices start from Rp15.000."));
+    m.insert(s("Top up Roblox di Rutz Game. Pilih paket, masukkan ID, bayar QRIS atau bank. Harga mulai Rp15.000."), s("Top up Roblox at Rutz Game. Choose a package, enter your ID, pay with QRIS or bank. Prices start from Rp15.000."));
+    m.insert(s("Top up Steam Wallet di Rutz Game. Pilih paket, masukkan ID, bayar QRIS atau bank. Harga mulai Rp15.000."), s("Top up Steam Wallet at Rutz Game. Choose a package, enter your ID, pay with QRIS or bank. Prices start from Rp15.000."));
+    m.insert(s("Top up Valorant di Rutz Game. Pilih paket, masukkan ID, bayar QRIS atau bank. Harga mulai Rp14.000."), s("Top up Valorant at Rutz Game. Choose a package, enter your ID, pay with QRIS or bank. Prices start from Rp14.000."));
+    m.insert(s("Halaman tidak ditemukan — Rutz Game"), s("Page not found — Rutz Game"));
+    m.insert(s("Informasi &amp; Panduan Order — Rutz Game"), s("Info &amp; Order Guide — Rutz Game"));
+    m.insert(s("Komunitas — Rutz Game"), s("Community — Rutz Game"));
+    m.insert(s("Lacak Order — Rutz Game"), s("Track Order — Rutz Game"));
+    m.insert(s("Halaman tidak ditemukan"), s("Page not found"));
+    m.insert(s("Informasi &amp; Panduan Order"), s("Info &amp; Order Guide"));
+    m.insert(s("Lacak Order"), s("Track Order"));
+    m.insert(s("Komunitas"), s("Community"));
+    m.insert(s("Panduan"), s("Guide"));
+    m.insert(s("Top up instan 24/7"), s("Instant top-up 24/7"));
+    m.insert(s("QRIS, Bank Indonesia &amp; Bank Internasional"), s("QRIS, Indonesian Banks &amp; International Banks"));
+    m.insert(s("Marketplace top up game &amp; komunitas"), s("Game top-up marketplace &amp; community"));
+    m.insert(s("Marketplace top up game dan komunitas gamers. Cepat, aman, dan bisa dibayar dengan cara favoritmu."), s("Game top-up marketplace and gamer community. Fast, safe, and payable however you like."));
+    m.insert(s("✓ Proses otomatis"), s("✓ Automatic processing"));
+    m.insert(s("✓ Pembayaran terverifikasi"), s("✓ Verified payments"));
+    m.insert(s("✓ CS responsif"), s("✓ Responsive support"));
+    m.insert(s("Jelajahi"), s("Explore"));
+    m.insert(s("Bantuan"), s("Help"));
+    m.insert(s("Beranda"), s("Home"));
+    m.insert(s("Metode Pembayaran"), s("Payment Methods"));
+    m.insert(s("Cek Invoice"), s("Check Invoice"));
+    m.insert(s("Dibangun dengan bahasa pemrograman Rattle ☄"), s("Built with the Rattle programming language ☄"));
+    m.insert(s("Kembali ke beranda"), s("Back to home"));
+    m.insert(s("Halaman yang kamu cari tidak ada atau sudah dipindahkan."), s("The page you are looking for does not exist or has been moved."));
+    m.insert(s("Metode tidak didukung"), s("Method not supported"));
+    m.insert(s("Halaman tidak ditemukan."), s("Page not found."));
+    m.insert(s("Top Up Game Favoritmu,"), s("Top Up Your Favorite Games,"));
+    m.insert(s("Tanpa Ribet."), s("Hassle-Free."));
+    m.insert(s("Diamond, UC, Genesis Crystal, VP, Robux, sampai saldo Steam — langsung masuk ke akunmu. Pilih paket, isi ID, bayar via QRIS atau bank, selesai."), s("Diamonds, UC, Genesis Crystals, VP, Robux, and Steam Wallet balance — straight to your account. Pick a package, enter your ID, pay via QRIS or bank, done."));
+    m.insert(s("Lihat Game List →"), s("View Game List →"));
+    m.insert(s("Cara Order"), s("How to Order"));
+    m.insert(s("✓ Tanpa login akun game"), s("✓ No game account login"));
+    m.insert(s("✓ Tanpa password akun"), s("✓ No account password"));
+    m.insert(s("Pembayaran QRIS · Bank Lokal · Bank Internasional"), s("QRIS Payment · Local Banks · International Banks"));
+    m.insert(s("Instan"), s("Instant"));
+    m.insert(s("rata-rata 2 menit"), s("average 2 minutes"));
+    m.insert(s("Game populer"), s("Popular games"));
+    m.insert(s("Kanal pembayaran"), s("Payment channels"));
+    m.insert(s("Order online"), s("Online orders"));
+    m.insert(s("Tanpa password"), s("No password"));
+    m.insert(s("GAME POPULER"), s("POPULAR GAMES"));
+    m.insert(s("Pilih game, lanjut top up."), s("Pick a game, start topping up."));
+    m.insert(s("Delapan game paling sering diisi di Rutz Game. Klik kartu game untuk melihat semua produk, paket, dan harga."), s("The eight most topped-up games at Rutz Game. Click a game card to see every product, package, and price."));
+    m.insert(s("Buka Game List Lengkap →"), s("Open Full Game List →"));
+    m.insert(s("KENAPA RUTZ GAME"), s("WHY RUTZ GAME"));
+    m.insert(s("Top up tanpa drama."), s("Top-ups without the drama."));
+    m.insert(s("Proses Cepat"), s("Fast Processing"));
+    m.insert(s("Pesanan diproses otomatis setelah pembayaran terverifikasi. Sebagian besar selesai di bawah 10 menit."), s("Orders are processed automatically once payment is verified. Most finish in under 10 minutes."));
+    m.insert(s("Pembayaran Lengkap"), s("Complete Payments"));
+    m.insert(s("QRIS, virtual account bank Indonesia, dan transfer bank internasional. Semua tercatat di invoice."), s("QRIS, Indonesian bank virtual accounts, and international bank transfers. Everything is recorded on your invoice."));
+    m.insert(s("Aman Tanpa Password"), s("Safe Without Passwords"));
+    m.insert(s("Cukup User ID / UID / username. Kami tidak pernah meminta password atau kode OTP akun game."), s("Just your User ID / UID / username. We never ask for your game account password or OTP code."));
+    m.insert(s("CS Responsif"), s("Responsive Support"));
+    m.insert(s("Tim CS membantu dari pemilihan paket sampai pesanan masuk, setiap hari 09.00–23.00 WIB."), s("Our support team helps from choosing a package until your order arrives, every day 09.00–23.00 WIB."));
+    m.insert(s("CARA ORDER"), s("HOW TO ORDER"));
+    m.insert(s("Email / ID Akun"), s("Email / Account ID"));
+    m.insert(s("Region (opsional)"), s("Region (optional)"));
+    m.insert(s("Server (opsional)"), s("Server (optional)"));
+    m.insert(s("Empat langkah, selesai."), s("Four steps, done."));
+    m.insert(s("Semua pesanan mendapat nomor invoice otomatis yang bisa dicek kapan saja di halaman Cek Order."), s("Every order gets an automatic invoice number you can check anytime on the Track Order page."));
+    m.insert(s("Pilih Game"), s("Choose Game"));
+    m.insert(s("Buka menu Game List, lalu pilih game yang ingin kamu top up."), s("Open the Game List menu, then pick the game you want to top up."));
+    m.insert(s("Pilih Paket"), s("Choose Package"));
+    m.insert(s("Tentukan produk dan nominal paket yang sesuai kebutuhan akunmu."), s("Select the product and package amount that fits your account."));
+    m.insert(s("Isi Data"), s("Enter Details"));
+    m.insert(s("Masukkan User ID / UID dan kontak. Tanpa perlu password akun."), s("Enter your User ID / UID and contact. No account password needed."));
+    m.insert(s("Bayar"), s("Pay"));
+    m.insert(s("Pilih QRIS, bank lokal, atau bank internasional, lalu selesaikan pembayaran."), s("Choose QRIS, a local bank, or an international bank, then complete payment."));
+    m.insert(s("METODE PEMBAYARAN"), s("PAYMENT METHODS"));
+    m.insert(s("PEMBAYARAN"), s("PAYMENT"));
+    m.insert(s("Paket"), s("Package"));
+    m.insert(s("Isi Data Akun"), s("Enter Account Details"));
+    m.insert(s("✓ Invoice tersimpan"), s("✓ Invoice saved"));
+    m.insert(s("Indonesia · IDR · Satu QR untuk semua bank &amp; e-wallet. Scan, bayar, selesai."), s("Indonesia · IDR · One QR for all banks &amp; e-wallets. Scan, pay, done."));
+    m.insert(s("QRIS, bank lokal, bank internasional."), s("QRIS, local banks, international banks."));
+    m.insert(s("Pilih metode yang paling nyaman di halaman order. Nomor VA / referensi dibuat otomatis untuk setiap invoice."), s("Pick the most convenient method on the order page. The VA / reference number is generated automatically for every invoice."));
+    m.insert(s("Lihat Detail Pembayaran →"), s("View Payment Details →"));
+    m.insert(s("ARTIKEL TERBARU"), s("LATEST ARTICLES"));
+    m.insert(s("Info game &amp; tutorial."), s("Game info &amp; tutorials."));
+    m.insert(s("Semua News →"), s("All News →"));
+    m.insert(s("Semua News"), s("All News"));
+    m.insert(s("Baca artikel →"), s("Read article →"));
+    m.insert(s("membaca"), s("read"));
+    m.insert(s("SIAP TOP UP?"), s("READY TO TOP UP?"));
+    m.insert(s("Saldo game habis? Isi sekarang, main lagi dalam hitungan menit."), s("Out of game balance? Top up now and play again in minutes."));
+    m.insert(s("Pilih game favoritmu dan bayar dengan QRIS, virtual account bank Indonesia, atau transfer bank internasional."), s("Choose your favorite game and pay with QRIS, an Indonesian bank virtual account, or an international bank transfer."));
+    m.insert(s("Lihat Semua Game →"), s("View All Games →"));
+    m.insert(s("Semua Game →"), s("All Games →"));
+    m.insert(s("TERLARIS"), s("BEST SELLER"));
+    m.insert(s("PALING LARIS"), s("BEST SELLER"));
+    m.insert(s("POPULER"), s("POPULAR"));
+    m.insert(s("BARU"), s("NEW"));
+    m.insert(s("TRENDING"), s("TRENDING"));
+    m.insert(s("INSTAN"), s("INSTANT"));
+    m.insert(s("HEMAT"), s("SAVE"));
+    m.insert(s("PROMO"), s("PROMO"));
+    m.insert(s("GLOBAL"), s("GLOBAL"));
+    m.insert(s("BEST VALUE"), s("BEST VALUE"));
+    m.insert(s("Mulai dari"), s("Starting from"));
+    m.insert(s("Mulai:"), s("Starting at:"));
+    m.insert(s("Kategori:"), s("Category:"));
+    m.insert(s("Publisher:"), s("Publisher:"));
+    m.insert(s("Gratis"), s("Free"));
+    m.insert(s("terjual"), s("sold"));
+    m.insert(s("48210 terjual"), s("48210 sold"));
+    m.insert(s("39860 terjual"), s("39860 sold"));
+    m.insert(s("27430 terjual"), s("27430 sold"));
+    m.insert(s("18760 terjual"), s("18760 sold"));
+    m.insert(s("22340 terjual"), s("22340 sold"));
+    m.insert(s("16520 terjual"), s("16520 sold"));
+    m.insert(s("31980 terjual"), s("31980 sold"));
+    m.insert(s("24110 terjual"), s("24110 sold"));
+    m.insert(s("5v5 MOBA · 48210 terjual"), s("5v5 MOBA · 48210 sold"));
+    m.insert(s("Battle Royale · 39860 terjual"), s("Battle Royale · 39860 sold"));
+    m.insert(s("Open-World RPG · 27430 terjual"), s("Open-World RPG · 27430 sold"));
+    m.insert(s("Tactical FPS · 18760 terjual"), s("Tactical FPS · 18760 sold"));
+    m.insert(s("Battle Royale · 22340 terjual"), s("Battle Royale · 22340 sold"));
+    m.insert(s("Turn-Based RPG · 16520 terjual"), s("Turn-Based RPG · 16520 sold"));
+    m.insert(s("Sandbox &amp; Platform · 31980 terjual"), s("Sandbox &amp; Platform · 31980 sold"));
+    m.insert(s("Voucher &amp; Wallet · 24110 terjual"), s("Voucher &amp; Wallet · 24110 sold"));
+    m.insert(s("Top up Diamond MLBB resmi tanpa perlu login akun. Masukkan User ID dan Zone ID, pilih nominal, bayar lewat QRIS atau bank favoritmu, Diamond langsung masuk ke akun Mobile Legends kamu."), s("Official MLBB Diamond top-up with no account login. Enter your User ID and Zone ID, pick an amount, pay via QRIS or your favorite bank, and Diamonds go straight to your Mobile Legends account."));
+    m.insert(s("Diamond MLBB"), s("MLBB Diamonds"));
+    m.insert(s("Isi ulang Diamond langsung ke akun"), s("Direct Diamond top-up to your account"));
+    m.insert(s("Paket Spesial"), s("Special Packages"));
+    m.insert(s("Pass, membership, dan bundle musiman"), s("Passes, memberships, and seasonal bundles"));
+    m.insert(s("Total 80 Diamond + hadiah"), s("Total 80 Diamonds + rewards"));
+    m.insert(s("Skin eksklusif musim ini"), s("Exclusive skin this season"));
+    m.insert(s("Akses Starlight + bonus"), s("Starlight access + bonus"));
+    m.insert(s("Membership + 2 skin"), s("Membership + 2 skins"));
+    m.insert(s("Isi Diamond Free Fire dengan cepat dan aman. Cukup masukkan User ID Free Fire, pilih paket Diamond atau membership, lalu selesaikan pembayaran. Top up diproses otomatis 24 jam."), s("Top up Free Fire Diamonds quickly and safely. Just enter your Free Fire User ID, choose a Diamond or membership package, then complete payment. Top-ups are processed automatically 24/7."));
+    m.insert(s("Diamond Free Fire"), s("Free Fire Diamonds"));
+    m.insert(s("Top up Diamond FF tanpa login"), s("Top up FF Diamonds without login"));
+    m.insert(s("Membership &amp; Pass"), s("Membership &amp; Pass"));
+    m.insert(s("Booyah Pass dan membership bulanan"), s("Booyah Pass and monthly memberships"));
+    m.insert(s("Membership Mingguan"), s("Weekly Membership"));
+    m.insert(s("Diamond harian + badge"), s("Daily Diamonds + badge"));
+    m.insert(s("Membership Bulanan"), s("Monthly Membership"));
+    m.insert(s("Bonus Diamond + voucher"), s("Bonus Diamonds + voucher"));
+    m.insert(s("Booyah Pass Season Ini"), s("Booyah Pass This Season"));
+    m.insert(s("Skin + reward eksklusif"), s("Skin + exclusive rewards"));
+    m.insert(s("Booyah Pass Plus"), s("Booyah Pass Plus"));
+    m.insert(s("Pass + level instan"), s("Pass + instant levels"));
+    m.insert(s("Top up Genesis Crystals, Blessing of the Welkin Moon, dan Gnostic Hymn untuk akun Genshin Impact di server Asia, America, Europe, atau TW/HK/MO. Masukkan UID dan pilih server dengan benar."), s("Top up Genesis Crystals, Blessing of the Welkin Moon, and Gnostic Hymn for Genshin Impact accounts on Asia, America, Europe, or TW/HK/MO servers. Enter your UID and pick the right server."));
+    m.insert(s("Kristal untuk Wish dan bundle"), s("Crystals for Wishes and bundles"));
+    m.insert(s("Bundle Bulanan"), s("Monthly Bundles"));
+    m.insert(s("Welkin Moon &amp; Battle Pass"), s("Welkin Moon &amp; Battle Pass"));
+    m.insert(s("300 Genesis + 90 Primogem/hari"), s("300 Genesis + 90 Primogems/day"));
+    m.insert(s("Battle Pass musim ini"), s("Battle Pass this season"));
+    m.insert(s("Gnostic Hymn + 10 Level"), s("Gnostic Hymn + 10 Levels"));
+    m.insert(s("Battle Pass + level instan"), s("Battle Pass + instant levels"));
+    m.insert(s("Top up Valorant Points untuk skin, battlepass, dan bundle senjata. Masukkan Riot ID lengkap dengan tagline (contoh: Rutz#ID01), lalu pilih nominal VP yang kamu butuhkan."), s("Top up Valorant Points for skins, the battlepass, and weapon bundles. Enter your full Riot ID including the tagline (e.g. Rutz#ID01), then choose the VP amount you need."));
+    m.insert(s("Isi ulang VP untuk akun Riot"), s("Top up VP for Riot accounts"));
+    m.insert(s("Bundle &amp; Pass"), s("Bundle &amp; Pass"));
+    m.insert(s("Battlepass dan Radianite"), s("Battlepass and Radianite"));
+    m.insert(s("Akses penuh battlepass"), s("Full battlepass access"));
+    m.insert(s("Untuk upgrade skin"), s("For skin upgrades"));
+    m.insert(s("Isi UC PUBG Mobile untuk Royale Pass, crate, dan item kosmetik. Masukkan Character ID PUBG Mobile kamu, pilih nominal UC, lalu bayar dengan QRIS atau transfer bank."), s("Top up PUBG Mobile UC for the Royale Pass, crates, and cosmetic items. Enter your PUBG Mobile Character ID, choose a UC amount, then pay with QRIS or bank transfer."));
+    m.insert(s("Top up UC PUBG Mobile"), s("Top up PUBG Mobile UC"));
+    m.insert(s("Royale Pass &amp; Prime"), s("Royale Pass &amp; Prime"));
+    m.insert(s("Pass musiman dan langganan"), s("Seasonal passes and subscriptions"));
+    m.insert(s("Skin dan reward musim ini"), s("This season's skin and rewards"));
+    m.insert(s("Royale Pass A4"), s("Royale Pass A4"));
+    m.insert(s("Royale Pass Plus"), s("Royale Pass Plus"));
+    m.insert(s("Hadiah harian + UC"), s("Daily rewards + UC"));
+    m.insert(s("Top up Oneiric Shard, Express Supply Pass, dan Nameless Glory untuk akun Honkai: Star Rail. Masukkan UID dan pilih server yang sesuai agar item masuk dengan tepat."), s("Top up Oneiric Shards, Express Supply Pass, and Nameless Glory for Honkai: Star Rail accounts. Enter your UID and choose the matching server so items arrive correctly."));
+    m.insert(s("Untuk Stellar Jade dan Warp"), s("For Stellar Jade and Warps"));
+    m.insert(s("90 Stellar Jade/hari"), s("90 Stellar Jade/day"));
+    m.insert(s("Nameless Glory + 10 Level"), s("Nameless Glory + 10 Levels"));
+    m.insert(s("Beli Robux dan Roblox Premium untuk akun Roblox kamu. Cukup masukkan username Roblox, pilih jumlah Robux, lalu selesaikan pembayaran. Robux dikirim langsung ke akun."), s("Buy Robux and Roblox Premium for your Roblox account. Just enter your Roblox username, choose the Robux amount, then complete payment. Robux is sent straight to your account."));
+    m.insert(s("Mata uang Roblox"), s("Roblox currency"));
+    m.insert(s("Membership bulanan"), s("Monthly membership"));
+    m.insert(s("450 Robux + benefit"), s("450 Robux + benefits"));
+    m.insert(s("1000 Robux + benefit"), s("1000 Robux + benefits"));
+    m.insert(s("2200 Robux + benefit"), s("2200 Robux + benefits"));
+    m.insert(s("Isi saldo Steam Wallet untuk membeli game, DLC, dan item in-game. Kode voucher dikirim ke kontak kamu setelah pembayaran terverifikasi. Pastikan region akun Steam sesuai dengan kode yang dipilih."), s("Top up your Steam Wallet balance to buy games, DLC, and in-game items. The voucher code is sent to your contact after payment is verified. Make sure your Steam account region matches the selected code."));
+    m.insert(s("Kode voucher region Indonesia"), s("Indonesia region voucher code"));
+    m.insert(s("Bayar Rp15.000"), s("Pay Rp15.000"));
+    m.insert(s("Bayar Rp50.000"), s("Pay Rp50.000"));
+    m.insert(s("Bayar Rp65.000"), s("Pay Rp65.000"));
+    m.insert(s("Bayar Rp95.000"), s("Pay Rp95.000"));
+    m.insert(s("Bayar Rp125.000"), s("Pay Rp125.000"));
+    m.insert(s("Bayar Rp255.000"), s("Pay Rp255.000"));
+    m.insert(s("Kode voucher region global"), s("Global region voucher code"));
+    m.insert(s("Region global"), s("Global region"));
+    m.insert(s("GAME LIST"), s("GAME LIST"));
+    m.insert(s("Semua game, satu tempat."), s("Every game, one place."));
+    m.insert(s("Cari game favoritmu, buka channel game, lalu pilih paket yang pas. Harga dalam Rupiah dan bisa dibayar dengan QRIS, bank lokal, atau bank internasional."), s("Find your favorite game, open its game channel, and pick the right package. Prices are in Rupiah and payable with QRIS, local banks, or international banks."));
+    m.insert(s("Game tidak ditemukan."), s("Game not found."));
+    m.insert(s("Pilih game dari daftar di bawah, lalu buka channel game-nya untuk membuat order."), s("Pick a game from the list below, then open its game channel to place an order."));
+    m.insert(s("Cari game, publisher, atau genre…"), s("Search game, publisher, or genre…"));
+    m.insert(s("Semua"), s("All"));
+    m.insert(s("Coba kata kunci lain atau ganti kategori."), s("Try another keyword or change the category."));
+    m.insert(s("Bayar pakai apa saja."), s("Pay any way you like."));
+    m.insert(s("KOMUNITAS"), s("COMMUNITY"));
+    m.insert(s("Cerita dari komunitas."), s("Stories from the community."));
+    m.insert(s("Pengalaman nyata pembeli dan pemain Rutz Game — dari top up kilat sampai turnamen bareng."), s("Real experiences from Rutz Game buyers and players — from lightning-fast top-ups to tournaments together."));
+    m.insert(s("Pesan terkirim!"), s("Message sent!"));
+    m.insert(s("Terima kasih sudah berbagi cerita dengan komunitas."), s("Thanks for sharing your story with the community."));
+    m.insert(s("Pesan belum terkirim."), s("Message not sent yet."));
+    m.insert(s("Lengkapi nama, game, dan pesan terlebih dahulu."), s("Please fill in your name, game, and message first."));
+    m.insert(s("Belum ada cerita."), s("No stories yet."));
+    m.insert(s("Jadilah yang pertama berbagi pengalaman top up di komunitas."), s("Be the first to share a top-up experience with the community."));
+    m.insert(s("Bagikan ceritamu"), s("Share your story"));
+    m.insert(s("Tulis pengalaman top up, tips game, atau ajakan mabar. Pesan langsung tampil di daftar komunitas."), s("Write about your top-up experience, game tips, or invite others to play. Your message appears right away in the community list."));
+    m.insert(s("Nama"), s("Name"));
+    m.insert(s("Pesan"), s("Message"));
+    m.insert(s("Tulis cerita atau tips kamu…"), s("Write your story or tips…"));
+    m.insert(s("Kirim ke Komunitas"), s("Send to Community"));
+    m.insert(s("Aturan singkat"), s("Quick rules"));
+    m.insert(s("Jaga bahasa, jangan bagikan data pribadi, dan jangan kirim password atau OTP akun game."), s("Keep it civil, do not share private data, and never send game account passwords or OTP codes."));
+    m.insert(s("Baca Panduan"), s("Read Guide"));
+    m.insert(s("Baca Panduan Order"), s("Read Order Guide"));
+    m.insert(s("Top up 86 diamond jam 2 pagi, masuk 2 menit. Gila cepat banget!"), s("Topped up 86 diamonds at 2 AM, arrived in 2 minutes. Insanely fast!"));
+    m.insert(s("Pertama kali pakai QRIS, scan langsung kebaca. UID dan server juga diingetin di form, jadi aman."), s("First time using QRIS, scanned and it worked immediately. The form also reminds you about UID and server, so it feels safe."));
+    m.insert(s("Beli VP pakai virtual account BCA, verifikasi otomatis. CS-nya juga ramah waktu aku salah masukin Riot ID."), s("Bought VP with a BCA virtual account, automatic verification. Support was friendly too when I entered the wrong Riot ID."));
+    m.insert(s("Sering ikut Rutz Cup, komunitasnya aktif dan turnamennya rapi. Recommended buat cari duo!"), s("I often join Rutz Cup; the community is active and the tournaments are well run. Recommended for finding a duo!"));
+    m.insert(s("Bayar dari Singapura pakai OCBC, kursnya jelas dan invoice-nya gampang diikuti. Robux masuk sore itu juga."), s("Paid from Singapore with OCBC; the exchange rate was clear and the invoice was easy to follow. Robux arrived that very afternoon."));
+    m.insert(s("NEWS"), s("NEWS"));
+    m.insert(s("Info game &amp; tutorial top up."), s("Game info &amp; top-up tutorials."));
+    m.insert(s("Pengumuman, jadwal maintenance, tips menghemat Diamond, dan cerita komunitas Rutz Game — semuanya ada di sini."), s("Announcements, maintenance schedules, Diamond-saving tips, and Rutz Game community stories — all here."));
+    m.insert(s("Baca artikel"), s("Read article"));
+    m.insert(s("Top Up Sekarang →"), s("Top Up Now →"));
+    m.insert(s("Langsung top up?"), s("Need a top-up now?"));
+    m.insert(s("Pilih game, isi ID, lalu bayar via QRIS atau bank. Tanpa password akun game."), s("Pick a game, enter your ID, then pay via QRIS or bank. No game account password needed."));
+    m.insert(s("Buka Game List"), s("Open Game List"));
+    m.insert(s("Cek invoice"), s("Check invoice"));
+    m.insert(s("Sudah bayar? Lihat status pesananmu dengan nomor invoice."), s("Already paid? View your order status with your invoice number."));
+    m.insert(s("Artikel lain"), s("More articles"));
+    m.insert(s("24 Des 2026"), s("Dec 24, 2026"));
+    m.insert(s("22 Des 2026"), s("Dec 22, 2026"));
+    m.insert(s("21 Des 2026"), s("Dec 21, 2026"));
+    m.insert(s("19 Des 2026"), s("Dec 19, 2026"));
+    m.insert(s("18 Des 2026"), s("Dec 18, 2026"));
+    m.insert(s("16 Des 2026"), s("Dec 16, 2026"));
+    m.insert(s("4 menit baca"), s("4 min read"));
+    m.insert(s("3 menit baca"), s("3 min read"));
+    m.insert(s("5 menit baca"), s("5 min read"));
+    m.insert(s("· 4 menit baca"), s("· 4 min read"));
+    m.insert(s("· 3 menit baca"), s("· 3 min read"));
+    m.insert(s("· 5 menit baca"), s("· 5 min read"));
+    m.insert(s("Tim Rutz Game · 4 menit baca"), s("Rutz Game Team · 4 min read"));
+    m.insert(s("Tim Rutz Game · 5 menit baca"), s("Rutz Game Team · 5 min read"));
+    m.insert(s("Redaksi Rutz Game · 3 menit baca"), s("Rutz Game Editorial · 3 min read"));
+    m.insert(s("Redaksi Rutz Game · 5 menit baca"), s("Rutz Game Editorial · 5 min read"));
+    m.insert(s("Komunitas Rutz Game · 3 menit baca"), s("Rutz Game Community · 3 min read"));
+    m.insert(s("· Tim Rutz Game"), s("· Rutz Game Team"));
+    m.insert(s("· Redaksi Rutz Game"), s("· Rutz Game Editorial"));
+    m.insert(s("· Komunitas Rutz Game"), s("· Rutz Game Community"));
+    m.insert(s("Pengumuman"), s("Announcement"));
+    m.insert(s("Pengumuman · 22 Des 2026"), s("Announcement · Dec 22, 2026"));
+    m.insert(s("Tips"), s("Tips"));
+    m.insert(s("Tips · 24 Des 2026"), s("Tips · Dec 24, 2026"));
+    m.insert(s("Info"), s("News"));
+    m.insert(s("Info · 21 Des 2026"), s("News · Dec 21, 2026"));
+    m.insert(s("Panduan · 19 Des 2026"), s("Guide · Dec 19, 2026"));
+    m.insert(s("Cara Top Up Diamond Mobile Legends Tanpa Login Akun"), s("How to Top Up Mobile Legends Diamonds Without Account Login"));
+    m.insert(s("Cara Top Up Diamond Mobile Legends Tanpa Login Akun — Rutz Game"), s("How to Top Up Mobile Legends Diamonds Without Account Login — Rutz Game"));
+    m.insert(s("Cukup siapkan User ID dan Zone ID. Diamond MLBB akan masuk otomatis dalam hitungan menit tanpa perlu memberikan password akun."), s("Just have your User ID and Zone ID ready. MLBB Diamonds arrive automatically within minutes without giving away your account password."));
+    m.insert(s("Banyak pemain masih ragu saat top up karena takut akunnya diambil alih. Di Rutz Game, kamu tidak perlu login ke akun Mobile Legends sama sekali. Kami hanya membutuhkan User ID dan Zone ID yang bisa dilihat di halaman profil game."), s("Many players still hesitate to top up for fear of their account being taken over. At Rutz Game you never need to log in to your Mobile Legends account. We only need the User ID and Zone ID shown on the game profile page."));
+    m.insert(s("Langkah pertama, buka Mobile Legends lalu ketuk foto profil di pojok kiri atas. Catat User ID dan Zone ID yang tertera di bawah nama akun. Kedua angka ini adalah alamat tujuan Diamond kamu."), s("First, open Mobile Legends and tap your profile picture in the top-left corner. Note the User ID and Zone ID below your account name. These two numbers are the destination for your Diamonds."));
+    m.insert(s("Setelah itu, buka halaman Mobile Legends di Rutz Game, pilih paket Diamond yang diinginkan, lalu masukkan User ID dan Zone ID di formulir order. Periksa kembali angkanya sebelum membayar."), s("Then open the Mobile Legends page on Rutz Game, choose the Diamond package you want, and enter your User ID and Zone ID in the order form. Double-check the numbers before paying."));
+    m.insert(s("Pilih metode pembayaran yang paling nyaman: QRIS untuk semua bank dan e-wallet, virtual account bank lokal, atau transfer bank internasional. Setelah pembayaran terverifikasi, pesanan diproses otomatis dan Diamond biasanya masuk dalam 1-3 menit."), s("Choose the most convenient payment method: QRIS for all banks and e-wallets, a local bank virtual account, or an international bank transfer. Once payment is verified, the order is processed automatically and Diamonds usually arrive in 1-3 minutes."));
+    m.insert(s("Jika Diamond belum masuk setelah 15 menit, simpan nomor invoice lalu hubungi CS kami melalui WhatsApp. Sertakan nomor invoice dan tangkapan layar bukti pembayaran agar pengecekan lebih cepat."), s("If your Diamonds have not arrived after 15 minutes, save your invoice number and contact our support via WhatsApp. Include the invoice number and a screenshot of your payment proof so we can check faster."));
+    m.insert(s("QRIS Kini Jadi Pembayaran Utama di Rutz Game"), s("QRIS Is Now the Main Payment Method at Rutz Game"));
+    m.insert(s("QRIS Kini Jadi Pembayaran Utama di Rutz Game — Rutz Game"), s("QRIS Is Now the Main Payment Method at Rutz Game — Rutz Game"));
+    m.insert(s("Satu kode QR untuk semua bank dan e-wallet. Pembayaran QRIS diproses real-time dan langsung masuk ke halaman invoice."), s("One QR code for all banks and e-wallets. QRIS payments are processed in real time and appear right on the invoice page."));
+    m.insert(s("Mulai bulan ini, QRIS menjadi metode pembayaran utama di Rutz Game. Dengan satu kode QR, pembeli dapat membayar dari aplikasi bank maupun e-wallet apa pun yang mendukung QRIS, tanpa perlu menyalin nomor rekening."), s("Starting this month, QRIS is the main payment method at Rutz Game. With one QR code, buyers can pay from any bank app or e-wallet that supports QRIS, without copying account numbers."));
+    m.insert(s("Setiap invoice memiliki kode QR dinamis yang sudah memuat nominal dan nomor pesanan. Artinya, kamu tidak perlu mengetik ulang jumlah pembayaran. Cukup scan, periksa nama merchant dan nominal, lalu konfirmasi."), s("Every invoice has a dynamic QR code with the amount and order number built in. That means you never have to retype the payment amount. Just scan, check the merchant name and amount, then confirm."));
+    m.insert(s("QRIS di Rutz Game mendukung pembayaran dari bank lokal seperti BCA, Mandiri, BNI, BRI, BSI, Permata, CIMB Niaga, dan Danamon, serta dompet digital populer. Biaya admin QRIS untuk pelanggan saat ini Rp0."), s("QRIS at Rutz Game supports payments from local banks such as BCA, Mandiri, BNI, BRI, BSI, Permata, CIMB Niaga, and Danamon, plus popular digital wallets. The QRIS admin fee for customers is currently Rp0."));
+    m.insert(s("Bagi pelanggan luar negeri, kami tetap menyediakan transfer bank internasional seperti Maybank, OCBC, UOB, DBS, HSBC, Standard Chartered, Citibank, dan Wise. Semua nominal ditampilkan dalam Rupiah agar mudah dihitung."), s("For overseas customers, we still offer international bank transfers such as Maybank, OCBC, UOB, DBS, HSBC, Standard Chartered, Citibank, and Wise. All amounts are shown in Rupiah for easy calculation."));
+    m.insert(s("Jadwal Maintenance Free Fire dan Genshin Impact Minggu Ini"), s("Free Fire and Genshin Impact Maintenance Schedule This Week"));
+    m.insert(s("Jadwal Maintenance Free Fire dan Genshin Impact Minggu Ini — Rutz Game"), s("Free Fire and Genshin Impact Maintenance Schedule This Week — Rutz Game"));
+    m.insert(s("Top up tetap bisa dilakukan saat maintenance. Item akan dikirim begitu server game kembali online."), s("You can still top up during maintenance. Items are delivered as soon as the game server is back online."));
+    m.insert(s("Garena dan HoYoverse telah mengumumkan jadwal maintenance rutin untuk Free Fire dan Genshin Impact pekan ini. Selama maintenance, layanan top up di Rutz Game tetap menerima pesanan, namun pengiriman item menunggu server game kembali normal."), s("Garena and HoYoverse have announced routine maintenance schedules for Free Fire and Genshin Impact this week. During maintenance, Rutz Game still accepts orders, but item delivery waits until the game server returns to normal."));
+    m.insert(s("Maintenance Free Fire dijadwalkan Selasa dini hari pukul 02.00-06.00 WIB. Pemain tetap bisa membuat pesanan Diamond dan membership; pesanan akan diproses berurutan begitu server dibuka."), s("Free Fire maintenance is scheduled for early Tuesday, 02.00-06.00 WIB. Players can still place Diamond and membership orders; orders will be processed in sequence as soon as the server opens."));
+    m.insert(s("Sementara itu, Genshin Impact menjadwalkan pembaruan server pada Rabu pukul 05.00-10.00 WIB. Pastikan UID dan server yang kamu masukkan sudah benar sebelum melakukan pembayaran, karena item tidak dapat dikirim ke server yang berbeda."), s("Meanwhile, Genshin Impact schedules a server update on Wednesday, 05.00-10.00 WIB. Make sure the UID and server you enter are correct before paying, because items cannot be sent to a different server."));
+    m.insert(s("Kami menyarankan untuk melakukan top up minimal satu jam sebelum maintenance jika item dibutuhkan segera. Tim CS Rutz Game siap membantu pengecekan status pesanan selama periode maintenance."), s("We recommend topping up at least an hour before maintenance if you need items urgently. The Rutz Game support team is ready to help check order status during the maintenance period."));
+    m.insert(s("Panduan Klaim Starlight Member dan Twilight Pass MLBB"), s("Guide to Claiming Starlight Member and Twilight Pass MLBB"));
+    m.insert(s("Panduan Klaim Starlight Member dan Twilight Pass MLBB — Rutz Game"), s("Guide to Claiming Starlight Member and Twilight Pass MLBB — Rutz Game"));
+    m.insert(s("Sudah beli Starlight Member atau Twilight Pass? Ikuti langkah klaim berikut agar semua hadiah masuk ke akun."), s("Bought Starlight Member or Twilight Pass? Follow these claiming steps so every reward reaches your account."));
+    m.insert(s("Starlight Member dan Twilight Pass adalah dua item premium Mobile Legends yang paling sering dibeli. Keduanya dikirim langsung ke akun setelah pembayaran terverifikasi, tetapi ada beberapa hal yang perlu diperhatikan agar hadiah tidak terlewat."), s("Starlight Member and Twilight Pass are the two most frequently bought premium Mobile Legends items. Both are sent straight to your account after payment is verified, but there are a few things to watch so you don't miss any rewards."));
+    m.insert(s("Untuk Starlight Member, buka menu Starlight di dalam game setelah pembelian. Hadiah harian dan misi Starlight dapat diklaim setiap hari. Jangan lupa klaim hadiah musim sebelum periode Starlight berakhir."), s("For Starlight Member, open the Starlight menu in-game after purchase. Daily rewards and Starlight missions can be claimed every day. Remember to claim the season rewards before the Starlight period ends."));
+    m.insert(s("Twilight Pass memberikan akses ke jalur hadiah eksklusif. Setelah membeli, buka menu Twilight Pass dan klaim hadiah yang tersedia sesuai level. Beberapa hadiah hanya berlaku selama musim berjalan."), s("Twilight Pass gives access to an exclusive reward track. After buying, open the Twilight Pass menu and claim available rewards according to your level. Some rewards are only valid during the current season."));
+    m.insert(s("Jika item belum muncul dalam 15 menit setelah pembayaran, coba keluar dan masuk kembali ke akun Mobile Legends. Apabila masih belum ada, hubungi CS dengan menyertakan nomor invoice dan User ID."), s("If the item does not appear within 15 minutes after payment, try logging out and back in to your Mobile Legends account. If it is still missing, contact support with your invoice number and User ID."));
+    m.insert(s("Rutz Cup Season 3 Segera Dibuka, Total Hadiah Rp15 Juta"), s("Rutz Cup Season 3 Opens Soon, Total Prizes Rp15 Million"));
+    m.insert(s("Rutz Cup Season 3 Segera Dibuka, Total Hadiah Rp15 Juta — Rutz Game"), s("Rutz Cup Season 3 Opens Soon, Total Prizes Rp15 Million — Rutz Game"));
+    m.insert(s("Turnamen Mobile Legends dan Valorant untuk komunitas akan kembali digelar Januari 2027. Pendaftaran dibuka untuk 64 tim."), s("The community Mobile Legends and Valorant tournament returns in January 2027. Registration opens for 64 teams."));
+    m.insert(s("Rutz Cup kembali hadir untuk musim ketiga. Turnamen komunitas ini akan mempertandingkan Mobile Legends: Bang Bang dan Valorant dengan total hadiah Rp15 juta serta merchandise eksklusif."), s("Rutz Cup is back for its third season. This community tournament features Mobile Legends: Bang Bang and Valorant with a total prize pool of Rp15 million plus exclusive merchandise."));
+    m.insert(s("Pendaftaran dibuka mulai 5 Januari 2027 dan ditutup setelah 64 tim terdaftar. Setiap tim terdiri dari lima pemain inti dan maksimal dua pemain cadangan. Peserta wajib bergabung ke server Discord Rutz Game untuk mendapatkan info jadwal dan ruang pertandingan."), s("Registration opens January 5, 2027 and closes once 64 teams have signed up. Each team consists of five main players and up to two substitutes. Participants must join the Rutz Game Discord server for schedules and match rooms."));
+    m.insert(s("Babak penyisihan akan dimainkan secara online, sedangkan grand final direncanakan digelar hibrida di Jakarta. Seluruh pertandingan akan disiarkan langsung di kanal YouTube komunitas kami."), s("The group stage will be played online, while the grand final is planned as a hybrid event in Jakarta. All matches will be streamed live on our community YouTube channel."));
+    m.insert(s("Ikuti terus halaman Komunitas dan pengumuman di Discord untuk mendapatkan tautan pendaftaran. Sampai jumpa di arena!"), s("Keep an eye on the Community page and Discord announcements for the registration link. See you in the arena!"));
+    m.insert(s("Bayar Pakai Bank Internasional? Ini Hal yang Perlu Diketahui"), s("Paying with an International Bank? Here's What You Need to Know"));
+    m.insert(s("Bayar Pakai Bank Internasional? Ini Hal yang Perlu Diketahui — Rutz Game"), s("Paying with an International Bank? Here's What You Need to Know — Rutz Game"));
+    m.insert(s("Pembeli dari luar negeri bisa membayar dengan bank internasional. Pahami kurs, biaya admin, dan waktu verifikasi sebelum transfer."), s("Overseas buyers can pay with international banks. Understand exchange rates, admin fees, and verification times before transferring."));
+    m.insert(s("Rutz Game sekarang menerima pembayaran dari bank internasional seperti Maybank, OCBC, UOB, DBS, HSBC, Standard Chartered, Citibank, dan Wise. Fitur ini memudahkan pelanggan yang tinggal di luar Indonesia atau tidak memiliki rekening bank lokal."), s("Rutz Game now accepts payments from international banks such as Maybank, OCBC, UOB, DBS, HSBC, Standard Chartered, Citibank, and Wise. This feature helps customers living outside Indonesia or without a local bank account."));
+    m.insert(s("Semua harga di situs ditampilkan dalam Rupiah. Saat membayar dari rekening luar negeri, bank kamu akan mengonversi nominal tersebut ke mata uang lokal menggunakan kurs yang berlaku. Biaya admin yang tertera di invoice adalah biaya layanan Rutz Game dan belum termasuk biaya kurs bank."), s("All prices on the site are shown in Rupiah. When paying from an overseas account, your bank will convert the amount into your local currency at the applicable exchange rate. The admin fee on the invoice is Rutz Game's service fee and does not include the bank's exchange rate spread."));
+    m.insert(s("Gunakan nomor referensi atau virtual account internasional yang muncul di halaman invoice. Cantumkan nomor invoice pada kolom berita transfer jika diminta. Untuk transfer SWIFT, gunakan kode bank yang tertera di halaman pembayaran."), s("Use the international reference or virtual account number shown on the invoice page. Include the invoice number in the transfer memo field if asked. For SWIFT transfers, use the bank code shown on the payment page."));
+    m.insert(s("Verifikasi transfer internasional biasanya membutuhkan 1x24 jam kerja, tergantung bank pengirim. Setelah dana diterima, pesanan langsung diproses. Jika membutuhkan bantuan, kirim bukti transfer ke CS kami."), s("International transfer verification usually takes 1x24 business hours, depending on the sending bank. Once funds are received, the order is processed immediately. If you need help, send your transfer proof to our support team."));
+    m.insert(s("INFORMASI &amp; PANDUAN"), s("INFO &amp; GUIDE"));
+    m.insert(s("Panduan order, dari pilih game sampai item masuk."), s("The order guide, from picking a game to receiving your items."));
+    m.insert(s("Semua yang perlu kamu tahu sebelum dan sesudah top up di Rutz Game — cara order, metode pembayaran, estimasi proses, dan bantuan CS."), s("Everything you need to know before and after topping up at Rutz Game — how to order, payment methods, processing estimates, and support."));
+    m.insert(s("Berlaku untuk semua game. Tanpa login akun game dan tanpa password."), s("Applies to every game. No game account login and no password."));
+    m.insert(s("Jam Operasional CS"), s("Support Hours"));
+    m.insert(s("Tim CS online setiap hari pukul 09.00–23.00 WIB melalui WhatsApp resmi. Order tetap diproses otomatis 24 jam."), s("Our support team is online every day 09.00–23.00 WIB via official WhatsApp. Orders are still processed automatically 24/7."));
+    m.insert(s("Nomor Invoice"), s("Invoice Number"));
+    m.insert(s("Setiap pesanan mendapat nomor unik"), s("Every order gets a unique number"));
+    m.insert(s(". Simpan nomornya untuk melacak status kapan saja."), s(". Save it to track your status anytime."));
+    m.insert(s("Status Pesanan"), s("Order Status"));
+    m.insert(s("Menunggu Pembayaran"), s("Awaiting Payment"));
+    m.insert(s("Menunggu Verifikasi"), s("Awaiting Verification"));
+    m.insert(s("→ pesanan diproses. Cek perkembangannya di halaman Lacak Order."), s("→ order is processed. Follow its progress on the Track Order page."));
+    m.insert(s("SETELAH BAYAR"), s("AFTER PAYING"));
+    m.insert(s("Belum masuk? Cek dulu."), s("Not delivered yet? Check first."));
+    m.insert(s("Simpan Invoice"), s("Save Invoice"));
+    m.insert(s("Salin nomor invoice dari halaman invoice dan simpan baik-baik."), s("Copy the invoice number from the invoice page and keep it safe."));
+    m.insert(s("Tekan Konfirmasi"), s("Tap Confirm"));
+    m.insert(s("Di halaman invoice, tekan tombol"), s("On the invoice page, tap the"));
+    m.insert(s("Saya Sudah Bayar"), s("I've Paid"));
+    m.insert(s("setelah transfer selesai."), s("once the transfer is complete."));
+    m.insert(s("Hubungi CS"), s("Contact Support"));
+    m.insert(s("Jika item belum masuk dalam 15 menit, hubungi CS dengan nomor invoice dan bukti bayar."), s("If your items have not arrived within 15 minutes, contact support with your invoice number and payment proof."));
+    m.insert(s("Pertanyaan yang sering ditanya."), s("Frequently asked questions."));
+    m.insert(s("Bayar dari mana saja."), s("Pay from anywhere."));
+    m.insert(s("QRIS untuk semua bank dan e-wallet di Indonesia, virtual account dari bank lokal, serta transfer bank internasional untuk pelanggan luar negeri. Semua nominal ditampilkan dalam Rupiah."), s("QRIS for all Indonesian banks and e-wallets, virtual accounts from local banks, and international bank transfers for overseas customers. All amounts are shown in Rupiah."));
+    m.insert(s("Semua bank &amp; e-wallet Indonesia"), s("All Indonesian banks &amp; e-wallets"));
+    m.insert(s("Satu QR untuk semua bank &amp; e-wallet. Scan, bayar, selesai."), s("One QR for all banks &amp; e-wallets. Scan, pay, done."));
+    m.insert(s("Virtual Account · verifikasi otomatis"), s("Virtual Account · automatic verification"));
+    m.insert(s("Bank Indonesia"), s("Indonesian Banks"));
+    m.insert(s("Bank Internasional"), s("International Banks"));
+    m.insert(s("Transfer luar negeri · verifikasi 1×24 jam"), s("Overseas transfer · 1×24 hour verification"));
+    m.insert(s("Apakah perlu login ke akun game?"), s("Do I need to log in to my game account?"));
+    m.insert(s("Tidak. Untuk semua game di Rutz Game, kamu hanya perlu memasukkan User ID / UID / Riot ID / username. Kami tidak pernah meminta password akun game kamu."), s("No. For every game at Rutz Game, you only need to enter your User ID / UID / Riot ID / username. We never ask for your game account password."));
+    m.insert(s("Berapa lama pesanan diproses?"), s("How long does processing take?"));
+    m.insert(s("Sebagian besar pesanan diproses otomatis dalam 1–10 menit setelah pembayaran terverifikasi. Transfer bank internasional membutuhkan verifikasi 1×24 jam kerja tergantung bank pengirim."), s("Most orders are processed automatically within 1–10 minutes after payment is verified. International bank transfers require 1×24 business hours of verification depending on the sending bank."));
+    m.insert(s("Apakah QRIS bisa dipakai dari semua bank?"), s("Can QRIS be used from any bank?"));
+    m.insert(s("Ya, selama aplikasi bank atau e-wallet kamu mendukung QRIS. Scan kode di halaman invoice, periksa nama merchant dan nominal, lalu konfirmasi pembayaran."), s("Yes, as long as your bank app or e-wallet supports QRIS. Scan the code on the invoice page, check the merchant name and amount, then confirm the payment."));
+    m.insert(s("Bagaimana jika item belum masuk?"), s("What if the items have not arrived?"));
+    m.insert(s("Simpan nomor invoice kamu, lalu hubungi CS melalui WhatsApp dengan menyertakan nomor invoice dan bukti pembayaran. Kami akan mengecek status pesananmu."), s("Save your invoice number, then contact support via WhatsApp with the invoice number and payment proof. We will check your order status."));
+    m.insert(s("Apakah harga sudah termasuk biaya admin?"), s("Does the price include the admin fee?"));
+    m.insert(s("Biaya admin ditampilkan terpisah di formulir order dan dihitung otomatis ke total pembayaran. QRIS dan Bank BCA saat ini tanpa biaya admin."), s("The admin fee is shown separately in the order form and calculated automatically into the total. QRIS and Bank BCA currently have no admin fee."));
+    m.insert(s("LACAK ORDER"), s("TRACK ORDER"));
+    m.insert(s("Cek status pesananmu."), s("Check your order status."));
+    m.insert(s("Masukkan nomor invoice yang kamu terima setelah order untuk membuka halaman invoice dan melihat status pembayarannya."), s("Enter the invoice number you received after ordering to open the invoice page and see its payment status."));
+    m.insert(s("Invoice tidak ditemukan."), s("Invoice not found."));
+    m.insert(s("Periksa kembali penulisan nomor invoice (contoh: RG-00001-048) atau buat pesanan baru."), s("Double-check your invoice number (example: RG-00001-048) or create a new order."));
+    m.insert(s("Nomor invoice tercantum di halaman invoice dan berformat"), s("Your invoice number is shown on the invoice page and has the format"));
+    m.insert(s("Cari Invoice"), s("Find Invoice"));
+    m.insert(s("Nomor invoice"), s("Invoice number"));
+    m.insert(s("Belum punya invoice?"), s("No invoice yet?"));
+    m.insert(s("Pilih game dan buat pesanan"), s("Choose a game and place an order"));
+    m.insert(s("terlebih dahulu."), s(" first."));
+    m.insert(s("Butuh bantuan?"), s("Need help?"));
+    m.insert(s("Jika nomor invoice hilang, hubungi CS Rutz Game melalui WhatsApp resmi dengan menyebut nama akun dan paket yang dibeli."), s("If you lost your invoice number, contact Rutz Game support via official WhatsApp and tell us your account name and the package you bought."));
+    m.insert(s("Metode yang didukung."), s("Supported payment methods."));
+    m.insert(s("Total pembayaran"), s("Total payment"));
+    m.insert(s("Paket:"), s("Package:"));
+    m.insert(s("Akun:"), s("Account:"));
+    m.insert(s("Akun"), s("Account"));
+    m.insert(s("Game:"), s("Game:"));
+    m.insert(s("Instruksi Pembayaran"), s("Payment Instructions"));
+    m.insert(s("Selesaikan pembayaran dengan"), s("Complete the payment with"));
+    m.insert(s("sebesar"), s("for"));
+    m.insert(s("agar pesanan langsung diproses."), s("so your order is processed promptly."));
+    m.insert(s("Pesanan berhasil dibuat!"), s("Order created successfully!"));
+    m.insert(s("sudah tersimpan. Selesaikan pembayaran sesuai instruksi di bawah, lalu tekan tombol konfirmasi."), s("has been saved. Complete the payment using the instructions below, then tap the confirm button."));
+    m.insert(s("Konfirmasi terkirim!"), s("Confirmation sent!"));
+    m.insert(s("Terima kasih. Pesananmu masuk antrean verifikasi — simpan nomor invoice dan cek halaman ini secara berkala."), s("Thank you. Your order is in the verification queue — save your invoice number and check this page regularly."));
+    m.insert(s("Sudah Bayar?"), s("Already Paid?"));
+    m.insert(s("Tekan tombol di bawah setelah kamu menyelesaikan pembayaran. Tim kami akan memverifikasi dana yang masuk."), s("Tap the button below once you have completed the payment. Our team will verify the funds received."));
+    m.insert(s("Saya Sudah Bayar — Kirim Konfirmasi"), s("I've Paid — Send Confirmation"));
+    m.insert(s("Status pesanan berubah menjadi"), s("The order status changes to"));
+    m.insert(s(". Pesanan diproses setelah dana diterima."), s(". The order is processed once funds are received."));
+    m.insert(s("Terima kasih!"), s("Thank you!"));
+    m.insert(s("Konfirmasi pembayaran untuk invoice ini sudah diterima dengan status"), s("Payment confirmation for this invoice has been received with status"));
+    m.insert(s(". Kamu tidak perlu mengirim konfirmasi lagi."), s(". You do not need to send another confirmation."));
+    m.insert(s("Ringkasan Pesanan"), s("Order Summary"));
+    m.insert(s("Zone / Server"), s("Zone / Server"));
+    m.insert(s("Kontak"), s("Contact"));
+    m.insert(s("Pembayaran"), s("Payment"));
+    m.insert(s("Harga paket"), s("Package price"));
+    m.insert(s("Biaya admin"), s("Admin fee"));
+    m.insert(s("Cek Invoice Lain"), s("Check Another Invoice"));
+    m.insert(s("GAME LAINNYA"), s("OTHER GAMES"));
+    m.insert(s("Lanjut isi game lain?"), s("Top up another game?"));
+    m.insert(s("Semua Game"), s("All Games"));
+    m.insert(s("Kode QRIS pembayaran Rutz Game"), s("Rutz Game payment QRIS code"));
+    m.insert(s("Scan untuk bayar"), s("Scan to pay"));
+    m.insert(s("Buka aplikasi bank atau e-wallet yang mendukung QRIS (GoPay, OVO, DANA, ShopeePay, m-banking, dan lainnya)."), s("Open a bank or e-wallet app that supports QRIS (GoPay, OVO, DANA, ShopeePay, mobile banking, and others)."));
+    m.insert(s("Pilih menu"), s("Choose"));
+    m.insert(s("Scan QR"), s("Scan QR"));
+    m.insert(s("lalu arahkan kamera ke kode QR di samping."), s("then point the camera at the QR code beside it."));
+    m.insert(s("Periksa nama merchant"), s("Check the merchant name"));
+    m.insert(s("dan nominal"), s("and the amount"));
+    m.insert(s("sebelum menekan Bayar."), s("before tapping Pay."));
+    m.insert(s("Simpan bukti pembayaran, lalu tekan tombol"), s("Save the payment proof, then tap the"));
+    m.insert(s("di halaman ini."), s("on this page."));
+    m.insert(s("Nomor referensi QRIS"), s("QRIS reference number"));
+    m.insert(s("Salin"), s("Copy"));
+    m.insert(s("Nomor Virtual Account"), s("Virtual Account Number"));
+    m.insert(s("Transfer tepat sebesar"), s("Transfer exactly"));
+    m.insert(s("Buka aplikasi m-banking atau ATM milikmu, pilih menu"), s("Open your mobile banking or ATM, choose"));
+    m.insert(s("Transfer"), s("Transfer"));
+    m.insert(s("lalu"), s("then"));
+    m.insert(s("Virtual Account"), s("Virtual Account"));
+    m.insert(s("Masukkan nomor VA"), s("Enter the VA number"));
+    m.insert(s("Periksa nama penerima"), s("Check the recipient name"));
+    m.insert(s("Selesaikan transaksi, lalu tekan tombol"), s("Complete the transaction, then tap"));
+    m.insert(s("Referensi transfer internasional"), s("International transfer reference"));
+    m.insert(s("Nominal dalam Rupiah"), s("Amount in Rupiah"));
+    m.insert(s("Lakukan transfer internasional melalui"), s("Make an international transfer via"));
+    m.insert(s("Nomor rekening tujuan dan kode SWIFT dapat diminta ke CS dengan menyebut nomor invoice."), s("The destination account number and SWIFT code can be requested from support by quoting your invoice number."));
+    m.insert(s(". Nomor rekening tujuan dan kode SWIFT dapat diminta ke CS dengan menyebut nomor invoice."), s(". The destination account number and SWIFT code can be requested from support by quoting your invoice number."));
+    m.insert(s("Bank pengirim akan mengonversi nominal Rupiah ke mata uang lokal"), s("The sending bank will convert the Rupiah amount into your local currency"));
+    m.insert(s("dan nomor invoice"), s("and invoice number"));
+    m.insert(s("pada kolom berita transfer."), s("in the transfer memo field."));
+    m.insert(s("Biaya kurs bukan bagian dari biaya admin Rutz Game."), s("The exchange rate spread is not part of the Rutz Game admin fee."));
+    m.insert(s("Verifikasi transfer internasional membutuhkan 1×24 jam kerja. Setelah itu tekan tombol konfirmasi atau hubungi CS."), s("International transfer verification takes 1×24 business hours. After that, tap the confirmation button or contact support."));
+    m.insert(s("CS Rutz Game online 09.00–23.00 WIB. Hubungi WhatsApp resmi kami jika paket belum masuk."), s("Rutz Game support is online 09.00–23.00 WIB. Contact our official WhatsApp if your package has not arrived."));
+    m.insert(s("CS Rutz Game online 09.00–23.00 WIB. Sertakan nomor invoice saat menghubungi WhatsApp resmi kami."), s("Rutz Game support is online 09.00–23.00 WIB. Include your invoice number when contacting our official WhatsApp."));
+    m.insert(s("Top Up Mobile Legends: Bang Bang"), s("Top Up Mobile Legends: Bang Bang"));
+    m.insert(s("Tanpa password akun"), s("No account password"));
+    m.insert(s("Invoice tersimpan"), s("Invoice saved"));
+    m.insert(s("Order belum bisa diproses."), s("Order could not be processed."));
+    m.insert(s("Data order belum lengkap atau paket/payment tidak valid. Silakan cek kembali pilihanmu."), s("The order data is incomplete or the package/payment is invalid. Please check your selections."));
+    m.insert(s("Pilih Produk &amp; Paket"), s("Choose Product &amp; Package"));
+    m.insert(s("Pilih salah satu paket dari produk Mobile Legends: Bang Bang."), s("Choose one package from the Mobile Legends: Bang Bang product."));
+    m.insert(s("Pilih salah satu paket dari produk Free Fire."), s("Choose one package from the Free Fire product."));
+    m.insert(s("Pilih salah satu paket dari produk Genshin Impact."), s("Choose one package from the Genshin Impact product."));
+    m.insert(s("Pilih salah satu paket dari produk Valorant."), s("Choose one package from the Valorant product."));
+    m.insert(s("Pilih salah satu paket dari produk PUBG Mobile."), s("Choose one package from the PUBG Mobile product."));
+    m.insert(s("Pilih salah satu paket dari produk Honkai: Star Rail."), s("Choose one package from the Honkai: Star Rail product."));
+    m.insert(s("Pilih salah satu paket dari produk Roblox."), s("Choose one package from the Roblox product."));
+    m.insert(s("Pilih salah satu paket dari produk Steam Wallet."), s("Choose one package from the Steam Wallet product."));
+    m.insert(s("Masukkan Data Akun"), s("Enter Account Details"));
+    m.insert(s("Kami hanya membutuhkan data di bawah ini. Tidak perlu password atau OTP akun game."), s("We only need the details below. No game account password or OTP required."));
+    m.insert(s("Kontak Pembeli (WhatsApp / Email)"), s("Buyer Contact (WhatsApp / Email)"));
+    m.insert(s("Dipakai untuk konfirmasi pesanan dan pencocokan pembayaran."), s("Used for order confirmation and payment matching."));
+    m.insert(s("Perhatian:"), s("Note:"));
+    m.insert(s("pastikan User ID / UID / username sudah benar. Kesalahan data akun dari pembeli bukan tanggung jawab Rutz Game."), s("make sure your User ID / UID / username is correct. Incorrect account details provided by the buyer are not Rutz Game's responsibility."));
+    m.insert(s("Masukkan User ID yang benar. Cek ulang sebelum lanjut."), s("Enter the correct User ID. Double-check before continuing."));
+    m.insert(s("Masukkan User ID Free Fire yang benar. Cek ulang sebelum lanjut."), s("Enter the correct Free Fire User ID. Double-check before continuing."));
+    m.insert(s("Masukkan UID yang benar. Cek ulang sebelum lanjut."), s("Enter the correct UID. Double-check before continuing."));
+    m.insert(s("Masukkan Riot ID yang benar. Cek ulang sebelum lanjut."), s("Enter the correct Riot ID. Double-check before continuing."));
+    m.insert(s("Masukkan Character ID yang benar. Cek ulang sebelum lanjut."), s("Enter the correct Character ID. Double-check before continuing."));
+    m.insert(s("Masukkan Username Roblox yang benar. Cek ulang sebelum lanjut."), s("Enter the correct Roblox Username. Double-check before continuing."));
+    m.insert(s("Masukkan Email / ID Akun yang benar. Cek ulang sebelum lanjut."), s("Enter the correct Email / Account ID. Double-check before continuing."));
+    m.insert(s("Pilih Metode Pembayaran"), s("Choose Payment Method"));
+    m.insert(s("QRIS untuk semua bank &amp; e-wallet Indonesia, bank lokal lewat virtual account, atau bank internasional."), s("QRIS for all Indonesian banks &amp; e-wallets, local banks via virtual account, or international banks."));
+    m.insert(s("Satu kode, semua bank & e-wallet"), s("One code, all banks & e-wallets"));
+    m.insert(s("Tanpa biaya admin"), s("No admin fee"));
+    m.insert(s("Biaya admin Rp2.500"), s("Admin fee Rp2.500"));
+    m.insert(s("Biaya admin Rp15.000"), s("Admin fee Rp15.000"));
+    m.insert(s("Biaya admin Rp20.000"), s("Admin fee Rp20.000"));
+    m.insert(s("Biaya admin Rp10.000"), s("Admin fee Rp10.000"));
+    m.insert(s("Lanjutkan ke Invoice →"), s("Continue to Invoice →"));
+    m.insert(s("Dengan melanjutkan, kamu menyetujui syarat &amp; ketentuan layanan Rutz Game. Pesanan belum dibayar sampai kamu menyelesaikan pembayaran di halaman invoice."), s("By continuing, you agree to the Rutz Game terms of service. The order is not paid until you complete payment on the invoice page."));
+    m.insert(s("Top up instan"), s("Instant top-up"));
+    m.insert(s("Belum dipilih"), s("Not selected"));
+    m.insert(s("Total di halaman ini sudah termasuk biaya admin. Simpan nomor invoice setelah order dibuat."), s("The total on this page includes the admin fee. Save your invoice number after placing the order."));
+    m.insert(s("CARA TOP UP MOBILE LEGENDS: BANG BANG"), s("HOW TO TOP UP MOBILE LEGENDS: BANG BANG"));
+    m.insert(s("CARA TOP UP FREE FIRE"), s("HOW TO TOP UP FREE FIRE"));
+    m.insert(s("CARA TOP UP GENSHIN IMPACT"), s("HOW TO TOP UP GENSHIN IMPACT"));
+    m.insert(s("CARA TOP UP VALORANT"), s("HOW TO TOP UP VALORANT"));
+    m.insert(s("CARA TOP UP PUBG MOBILE"), s("HOW TO TOP UP PUBG MOBILE"));
+    m.insert(s("CARA TOP UP HONKAI: STAR RAIL"), s("HOW TO TOP UP HONKAI: STAR RAIL"));
+    m.insert(s("CARA TOP UP ROBLOX"), s("HOW TO TOP UP ROBLOX"));
+    m.insert(s("CARA TOP UP STEAM WALLET"), s("HOW TO TOP UP STEAM WALLET"));
+    m.insert(s("Panduan singkat."), s("Quick guide."));
+    m.insert(s("Pilih produk dan nominal di formulir order, lalu lihat ringkasan total di samping."), s("Choose a product and amount in the order form, then check the total in the summary."));
+    m.insert(s("Masukkan"), s("Enter"));
+    m.insert(s("yang benar. Cek ulang sebelum lanjut."), s("correctly. Double-check before continuing."));
+    m.insert(s("Bayar Invoice"), s("Pay Invoice"));
+    m.insert(s("Selesaikan pembayaran QRIS / VA / transfer sesuai metode yang dipilih, lalu simpan invoice."), s("Complete the QRIS / VA / bank transfer payment for your chosen method, then save the invoice."));
+    m.insert(s("Virtual Account BCA. Verifikasi otomatis 24 jam."), s("BCA Virtual Account. Automatic 24-hour verification."));
+    m.insert(s("Virtual Account Mandiri / Livin&#39;. Verifikasi otomatis."), s("Mandiri Virtual Account / Livin'. Automatic verification."));
+    m.insert(s("Virtual Account BNI. Verifikasi otomatis."), s("BNI Virtual Account. Automatic verification."));
+    m.insert(s("Virtual Account BRI / BRImo. Verifikasi otomatis."), s("BRI Virtual Account / BRImo. Automatic verification."));
+    m.insert(s("Virtual Account BSI Mobile. Verifikasi otomatis."), s("BSI Mobile Virtual Account. Automatic verification."));
+    m.insert(s("Virtual Account Permata. Verifikasi otomatis."), s("Permata Virtual Account. Automatic verification."));
+    m.insert(s("Virtual Account CIMB Niaga / OCTO Pay."), s("CIMB Niaga Virtual Account / OCTO Pay."));
+    m.insert(s("Virtual Account Danamon. Verifikasi otomatis."), s("Danamon Virtual Account. Automatic verification."));
+    m.insert(s("Transfer internasional. Nominal dikonversi dari MYR oleh bank."), s("International transfer. Amount converted from MYR by the bank."));
+    m.insert(s("Transfer internasional. Nominal dikonversi dari SGD oleh bank."), s("International transfer. Amount converted from SGD by the bank."));
+    m.insert(s("Transfer internasional. Nominal dikonversi dari HKD oleh bank."), s("International transfer. Amount converted from HKD by the bank."));
+    m.insert(s("Transfer internasional. Nominal dikonversi oleh bank pengirim."), s("International transfer. Amount converted by the sending bank."));
+    m.insert(s("Transfer internasional. Nominal dikonversi dari USD oleh bank."), s("International transfer. Amount converted from USD by the bank."));
+    m.insert(s("Transfer multi-currency dengan kurs real-time."), s("Multi-currency transfer at real-time exchange rates."));
+    m.insert(s("Singapura / UK"), s("Singapore / UK"));
+    m.insert(s("Singapura"), s("Singapore"));
+    m.insert(s("Buka menu"), s("Open menu"));
+    m.insert(s("Cari game"), s("Search games"));
+    m.insert(s("Kembali ke atas"), s("Back to top"));
+    m.insert(s("Navigasi utama"), s("Main navigation"));
+    m.insert(s("Pilih bahasa"), s("Choose language"));
+    m.insert(s("Rutz Game Beranda"), s("Rutz Game Home"));
+    m.insert(s("contoh: 08123456789 atau nama@email.com"), s("e.g. 08123456789 or name@email.com"));
+    m.insert(s("contoh: 1234"), s("e.g. 1234"));
+    m.insert(s("contoh: 123456789"), s("e.g. 123456789"));
+    m.insert(s("contoh: 1234567890"), s("e.g. 1234567890"));
+    m.insert(s("contoh: 5123456789"), s("e.g. 5123456789"));
+    m.insert(s("contoh: 812345678"), s("e.g. 812345678"));
+    m.insert(s("contoh: Asia"), s("e.g. Asia"));
+    m.insert(s("contoh: ID01"), s("e.g. ID01"));
+    m.insert(s("contoh: Indonesia"), s("e.g. Indonesia"));
+    m.insert(s("contoh: Mobile Legends"), s("e.g. Mobile Legends"));
+    m.insert(s("contoh: nama@email.com"), s("e.g. name@email.com"));
+    m.insert(s("contoh: Raka"), s("e.g. Raka"));
+    m.insert(s("contoh: RG-00001-048"), s("e.g. RG-00001-048"));
+    m.insert(s("contoh: Rutz"), s("e.g. Rutz"));
+    m.insert(s("contoh: rutzplayer"), s("e.g. rutzplayer"));
+    m.insert(s("Bank Mandiri"), s("Bank Mandiri"));
+    m.insert(s("Bank BNI"), s("Bank BNI"));
+    m.insert(s("Bank BRI"), s("Bank BRI"));
+    m.insert(s("Bank Permata"), s("Bank Permata"));
+    m.insert(s("Bank Danamon"), s("Bank Danamon"));
+    m.insert(s("Bank Syariah Indonesia"), s("Bank Syariah Indonesia"));
+    m.insert(s("Bank BCA"), s("Bank BCA"));
+    m.insert(s("News — Rutz Game"), s("News — Rutz Game"));
+    m.insert(s("Game List — Rutz Game"), s("Game List — Rutz Game"));
+    m.insert(s("Top Up Mobile Legends: Bang Bang — Rutz Game"), s("Top Up Mobile Legends: Bang Bang — Rutz Game"));
+    m.insert(s("Top Up Free Fire — Rutz Game"), s("Top Up Free Fire — Rutz Game"));
+    m.insert(s("Top Up Genshin Impact — Rutz Game"), s("Top Up Genshin Impact — Rutz Game"));
+    m.insert(s("Top Up Valorant — Rutz Game"), s("Top Up Valorant — Rutz Game"));
+    m.insert(s("Top Up PUBG Mobile — Rutz Game"), s("Top Up PUBG Mobile — Rutz Game"));
+    m.insert(s("Top Up Honkai: Star Rail — Rutz Game"), s("Top Up Honkai: Star Rail — Rutz Game"));
+    m.insert(s("Top Up Roblox — Rutz Game"), s("Top Up Roblox — Rutz Game"));
+    m.insert(s("Top Up Steam Wallet — Rutz Game"), s("Top Up Steam Wallet — Rutz Game"));
+    m
+}
+
+
+fn tr_attr_value(map: &HashMap<String, String>, name_eq: &str, value: &str) -> String {
+    if name_eq == "content=" && (value.starts_with('#') || value.starts_with("width=")) {
+        return value.to_string();
+    }
+    match map.get(value) {
+        Some(v) => return v.to_string(),
+        None => {}
+    }
+    // Label paket untuk ringkasan JS: data-name="<Produk> — <Paket>"
+    if name_eq == "data-name=" {
+        match value.split_once(" — ") {
+            Some((a, b)) => {
+                match map.get(a) {
+                    Some(v) => return format!("{} — {}", v, b),
+                    None => {}
+                }
+            }
+            None => {}
+        }
+        return value.to_string();
+    }
+    if name_eq == "content=" {
+        match value.split_once(" — ") {
+            Some((a, b)) => {
+                let ta = match map.get(a) { Some(v) => v.to_string(), None => a.to_string() };
+                let tb = match map.get(b) { Some(v) => v.to_string(), None => b.to_string() };
+                return format!("{} — {}", ta, tb);
+            }
+            None => {}
+        }
+        if value.starts_with("Invoice ") {
+            match value.split_once(" untuk top up ") {
+                Some((left, rest)) => {
+                    match rest.split_once(" di Rutz Game. Total ") {
+                        Some((game, total)) => {
+                            return format!("{} for top-up of {} at Rutz Game. Total {}", left, game, total);
+                        }
+                        None => {}
+                    }
+                }
+                None => {}
+            }
+        }
+    }
+    value.to_string()
+}
+
+fn tr_tag(tag: &str, map: &HashMap<String, String>) -> String {
+    if tag == "<html lang=\"id\">" {
+        return String::from("<html lang=\"en\">");
+    }
+    let bytes = tag.as_bytes();
+    let mut out = String::new();
+    let mut i: usize = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'"' {
+            let mut j = i + 1;
+            while j < bytes.len() && bytes[j] != b'"' {
+                j += 1;
+            }
+            let value = &tag[i + 1..j];
+            let mut k = i;
+            while k > 0 {
+                let b = bytes[k - 1];
+                if b == b' ' || b == b'\t' || b == b'\n' || b == b'\r' || b == b'<' {
+                    break;
+                }
+                k -= 1;
+            }
+            let name_eq = &tag[k..i];
+            out.push('"');
+            if name_eq == "placeholder=" || name_eq == "aria-label=" || name_eq == "title=" || name_eq == "alt=" || name_eq == "content=" || name_eq == "data-name=" {
+                out.push_str(&tr_attr_value(map, name_eq, value));
+            } else {
+                out.push_str(value);
+            }
+            out.push('"');
+            i = j + 1;
+        } else {
+            let mut j = i;
+            while j < bytes.len() && bytes[j] != b'"' {
+                j += 1;
+            }
+            out.push_str(&tag[i..j]);
+            i = j;
+        }
+    }
+    out
+}
+
+fn tr_text(map: &HashMap<String, String>, text: &str) -> String {
+    match map.get(text) {
+        Some(v) => return v.to_string(),
+        None => {}
+    }
+    // Instruksi invoice dinamis: "Selesaikan pembayaran dengan <Metode> sebesar"
+    match text.split_once("Selesaikan pembayaran dengan ") {
+        Some((before, rest)) => {
+            if before.is_empty() {
+                match rest.split_once(" sebesar") {
+                    Some((name, after)) => {
+                        if after.is_empty() {
+                            return format!("Complete the payment with {} for", name);
+                        }
+                    }
+                    None => {}
+                }
+            }
+        }
+        None => {}
+    }
+    // Pengingat invoice dinamis: "Simpan nomor invoice <ID> baik-baik. ..."
+    match text.split_once("Simpan nomor invoice ") {
+        Some((before, rest)) => {
+            if before.is_empty() {
+                match rest.split_once(" baik-baik. Nomor ini dipakai untuk melacak pesanan di halaman Lacak Order.") {
+                    Some((id, after)) => {
+                        if after.is_empty() {
+                            return format!("Save invoice number {} and keep it safe. Use it to track your order on the Track Order page.", id);
+                        }
+                    }
+                    None => {}
+                }
+            }
+        }
+        None => {}
+    }
+    // Label VA dinamis: "Nomor Virtual Account <Bank>"
+    match text.split_once("Nomor Virtual Account ") {
+        Some((before, rest)) => {
+            if before.is_empty() && !rest.is_empty() {
+                return format!("Virtual Account Number {}", rest);
+            }
+        }
+        None => {}
+    }
+    // Header metode dinamis: "<Negara> · <Mata uang> · <Catatan>"
+    match text.split_once(" · ") {
+        Some((first, rest)) => {
+            match rest.split_once(" · ") {
+                Some((second, note)) => {
+                    let tf = match map.get(first) { Some(v) => v.to_string(), None => first.to_string() };
+                    match map.get(note) {
+                        Some(v) => return format!("{} · {} · {}", tf, second, v),
+                        None => return format!("{} · {} · {}", tf, second, note),
+                    }
+                }
+                None => {}
+            }
+        }
+        None => {}
+    }
+    // Kurs untuk pembeli internasional: "... mata uang lokal (<Mata uang>). Biaya kurs ..."
+    match text.split_once("Bank pengirim akan mengonversi nominal Rupiah ke mata uang lokal (") {
+        Some((before, rest)) => {
+            if before.is_empty() {
+                match rest.split_once("). Biaya kurs bukan bagian dari biaya admin Rutz Game.") {
+                    Some((currency, after)) => {
+                        if after.is_empty() {
+                            return format!("The sending bank will convert the Rupiah amount into your local currency ({}). The exchange rate spread is not part of the Rutz Game admin fee.", currency);
+                        }
+                    }
+                    None => {}
+                }
+            }
+        }
+        None => {}
+    }
+    // Label paket dinamis di invoice: "<Nama produk> - <Nama paket>"
+    match text.split_once(" - ") {
+        Some((product, package)) => {
+            match map.get(product) {
+                Some(v) => return format!("{} - {}", v, package),
+                None => {}
+            }
+        }
+        None => {}
+    }
+    // "Paket: Diamond MLBB"
+    match text.split_once(": ") {
+        Some((label, value)) => {
+            match map.get(label) {
+                Some(v) => {
+                    match map.get(value) {
+                        Some(tv) => return format!("{}: {}", v, tv),
+                        None => return format!("{}: {}", v, value),
+                    }
+                }
+                None => {}
+            }
+        }
+        None => {}
+    }
+    text.to_string()
+}
+
+fn localize_en(page: &str) -> String {
+    let map = build_tr_map();
+    let bytes = page.as_bytes();
+    let mut out = String::new();
+    let mut i: usize = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'<' {
+            let mut j = i + 1;
+            while j < bytes.len() && bytes[j] != b'>' {
+                j += 1;
+            }
+            if j >= bytes.len() {
+                out.push_str(&page[i..]);
+                break;
+            }
+            out.push_str(&tr_tag(&page[i..=j], &map));
+            i = j + 1;
+        } else {
+            let mut j = i;
+            while j < bytes.len() && bytes[j] != b'<' {
+                j += 1;
+            }
+            let raw = &page[i..j];
+            let trimmed = raw.trim();
+            if trimmed.is_empty() {
+                out.push_str(raw);
+            } else {
+                let en = tr_text(&map, trimmed);
+                match raw.split_once(trimmed) {
+                    Some((lead, trail)) => {
+                        out.push_str(lead);
+                        out.push_str(&en);
+                        out.push_str(trail);
+                    }
+                    None => {
+                        out.push_str(&en);
+                    }
+                }
+            }
+            i = j;
+        }
+    }
+    out
+}
+
+// == MARKER_CONTENT ==
+

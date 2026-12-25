@@ -1,0 +1,9 @@
+# Runtime data written by the server (orders, community stories)
+/data/
+
+# Python caches
+__pycache__/
+*.pyc
+
+# Logs
+*.log
